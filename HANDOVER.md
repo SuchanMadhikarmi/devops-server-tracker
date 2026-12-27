@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v9-clear-save-errors`.
+Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v10-cost-and-paging`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -10,6 +10,23 @@ npm start          # http://localhost:3000
 npm test           # all checks, on throwaway copies; data/ is never touched
 ```
 Sign in as `admin`. If the password is lost, see "Lost the only admin password?" in `README.md`.
+
+## In progress: saves failing on another install (2026-12-27)
+**Not confirmed fixed. Ask about this first.**
+- **Symptom:** signing in and viewing work, but every save fails. The browser shows `{"error":"Server error"}` (v8) or the reason itself (v9).
+- **What is known:** the page came from a different copy of the app, not the one on the development computer. That copy's log had no sign-in and no failed save at the time, and no second copy was running there. The address and the way the other copy was installed were never confirmed.
+- **Most likely cause:** the account running the app cannot write to its data folder. Removing write access on a test copy gave exactly the same error. It often happens after placing `servers.xlsx` or the demo data with `sudo`.
+- **What the owner was told to do there** (paths from `deploy/UBUNTU-SETUP.md`):
+  1. `sudo chown -R tracker /var/lib/devops-tracker`
+  2. Update the app to the latest version and run `sudo npm install --omit=dev`
+  3. `sudo systemctl restart devops-tracker`, then `sudo journalctl -u devops-tracker -n 20 --no-pager`. A folder problem shows as `WARNING: changes cannot be saved`, with the command that fixes it.
+- **If it still fails:** ask for the exact message, the address in the browser, and those log lines.
+- Each install has its own Excel file, users and passwords. A change on one never appears on another.
+
+## Where the app runs
+- **Development computer:** started by hand (`npm start`, or by Claude during a session). It stops when that terminal or session ends. A background service was offered; the owner has not answered.
+- **Another machine:** see above. The guide installs the app in `/opt/devops-server-tracker` with data in `/var/lib/devops-tracker`.
+- Pushing to GitHub updates neither; each install must be updated and restarted.
 
 ## Versions (GitHub: SuchanMadhikarmi/devops-server-tracker, branch main)
 | Tag | What it added |
@@ -23,6 +40,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v7-sql-server` | SQL Server as an alternative to Excel |
 | `v8-reliable-saving` | Edits are kept and retried when saving fails; tests and this handover added |
 | `v9-clear-save-errors` | Failed saves show the real reason; warning at start-up if the data folder is not writable |
+| `v10-cost-and-paging` | Server cost, Free of cost and own billing statuses for clients, 25 rows per page |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -31,20 +49,24 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - **Design:** plain white pages with thin lines, not cards. Blue means data or selection; green, amber and red mean status (some Analytics charts also use them to tell categories apart). Main buttons are near-black. No gradients, no capital-letter labels. It must stay easy to navigate and feel premium.
 - **SQL Server:** the tables already exist and belong to the company. The app never creates, alters or rebuilds them, starts read-only, writes only what changed for one server, and never falls back to Excel when the database is down.
 - **Saving:** a change stays "unsaved" in the page until the server confirms it. If the app cannot be reached it retries every 5 seconds, and after a forced sign-in it is saved again. Do not let `pull()` overwrite unsaved changes.
+- **Error messages:** say what really went wrong and how to fix it. Do not guess a cause; a wrong hint about Excel being open cost time.
 - **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
 
 ## Open points
-1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`.
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there.
 2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
 3. In Excel mode, two people editing the same server at once: the last save wins silently. SQL Server mode handles this.
 4. The forced password change at first sign-in is only enforced by the page, not by the server.
 5. A Docker container with only its image filled in is dropped when saving.
-6. `npm audit` reports 3 problems in `exceljs` and packages it uses. The automatic fix would install a much older `exceljs`, so it was not applied.
+6. If the sign-in ends while a dialog such as Manage users is in use, the page goes to sign-in without storing unsaved edits first (the browser warns if there are any).
+7. `npm audit` reports 3 problems in `exceljs` and packages it uses. The automatic fix would install a much older `exceljs`, so it was not applied.
 
 ## Working on it
 - If someone reports that saving fails, look in the app log for "save not accepted" or an error. If there is neither, the request never reached this copy of the app: check that it is running and on which address the page is open. Signing in works but every save fails: the account running the app cannot write to the data folder (`EACCES` in the log).
 - `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
 - Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
 - Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.
+- Everything together is 367 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
+- To publish: check that nothing private is in the changes, commit, tag as `v11-short-name`, push `main` and the tag, and add a row to the version table above.
 - When adding a feature, add a check to the matching file in `tests/` and list any new suite in `tests/run.js`.
 - `mssql` is kept on `tedious` 19 (`overrides` in `package.json`), because version 20 needs Node 22 and the deployment guide uses Node 20.

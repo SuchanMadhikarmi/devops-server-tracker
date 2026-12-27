@@ -28,7 +28,7 @@ const list = L => L.slice(0, 8).map(x => `"${x}"`).join(', ') + (L.length > 8 ? 
       for (const [k, h] of cols) if (['created', 'osEol', 'removal', 'date', 'added', 'removed', 'billedFrom', 'billedTo'].includes(k)) { const bad = [...new Set(rows[key].map(r => String(r[k])).filter(v => v && !/^\d{4}-\d{2}-\d{2}$/.test(v)))]; if (bad.length) warn.push(`${label}, ${h}: dates should look like 2026-12-31. Found ${list(bad)}.`); }
     }
     for (const [k, ok] of Object.entries(KNOWN)) if (map.servers.use[k]) { const bad = [...new Set(rows.servers.map(r => String(r[k])).filter(v => v && !ok.includes(v)))]; if (bad.length) warn.push(`Servers, ${SHEETS.servers[1].find(c => c[0] === k)[1]}: the app expects ${ok.join(', ')}. Found ${list(bad)}.`); }
-    if (map.clientLog?.use.billing) { const bad = [...new Set(rows.clientLog.map(r => String(r.billing)).filter(v => v && !['Yes', 'No'].includes(v)))]; if (bad.length) warn.push(`Client Billing, Billing: only "Yes" counts as billed. Found ${list(bad)}.`); }
+    if (map.clientLog?.use.billing) { const bad = [...new Set(rows.clientLog.map(r => String(r.billing)).filter(v => v && !/^(yes|no|billed|not billed|enabled|disabled|true|false|free|free of cost)$/i.test(v)))]; if (bad.length) warn.push(`Client Billing, Billing: shown as your own billing statuses, not as billed: ${list(bad)}.`); }
     console.log(warn.length ? `\nWorth a look:\n${warn.map(w => ' - ' + w).join('\n')}` : '\nEverything matched.');
     console.log(`\nNothing was changed. ${cfg.enabled === true ? 'SQL Server is switched on for the app' : 'To use it in the app, set "enabled": true and restart'}${cfg.readOnly ? '; editing is off ("readOnly": true).' : '; editing is on ("readOnly": false).'}`);
   } finally { await store.close(); }

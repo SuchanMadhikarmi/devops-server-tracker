@@ -1,5 +1,6 @@
 const {chromium}=require('playwright-core');const [,,url,bin]=process.argv;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 (async()=>{const b=await chromium.launch({executablePath:bin});try{const p=await b.newPage({viewport:{width:1440,height:900}});const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.addInitScript(()=>localStorage.setItem('trk-psz','0')); /* all rows on one page */
 await p.goto(url);await p.locator('input').nth(0).fill('admin');await p.locator('input[type=password]').first().fill('scratch-pass-123');await p.keyboard.press('Enter');await p.waitForSelector('#rows tr');
 await p.locator('.tabs [data-tab=bill]').click();const all=()=>p.locator('#billStats [data-bst=""] b').innerText().then(Number),rows=()=>p.locator('#bRows tr[data-sid]').count(),types=()=>p.locator('#bRows tr[data-sid] td:nth-child(3)').allInnerTexts();
 const tot=await all();ok(await p.locator('#bHead th').nth(2).innerText()==='Type','Type column shown');ok(await rows()===tot,'all rows '+tot);

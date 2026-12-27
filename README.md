@@ -85,7 +85,7 @@ The Analytics tab has five sub-tabs and one filter bar that applies to everythin
 - **Lifecycle and risk:** OS end of life buckets, data-quality checks (no IP, no owner, no OS date, provider not set, no capacity, no backup path), tables of OS end of life and removal dates.
 - **Trends:** fleet growth, specs added over time vs actual capacity, and one server over time.
 - **Open in Inventory** shows exactly the filtered servers (with a banner and a "Show all servers" button). **Export** saves the filtered servers (Excel in the plain HTML version, CSV in the login version). **Print report** prints the current view. Each chart has a **PNG** button.
-- **Inventory** now has paging (25, 50, 100, 200 or All rows per page) and Provider and Owner filters.
+- **Inventory** and **Billing** show 25 rows per page with Previous and Next (or 50, 100, 200 or All). **Clients per server** shows 25 at a time. CSV exports always contain every row. Inventory also has Provider and Owner filters.
 
 ## Docker containers (which clients are on which container and port)
 In the add/edit form, open **Docker containers** (it opens by itself when "How the clients are hosted" is Docker containers or Kubernetes):
@@ -95,11 +95,16 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 - Inventory search finds a port, container or client. Optional table column **Containers**. Analytics shows containers by image, servers with most containers, and data-quality checks.
 - Excel sheet **Containers**: Server ID, Server Name, Container, Image / Service, Ports, Clients.
 
+## Server cost
+In the add/edit form, **Server cost** is **Not set**, **Free of cost** or **Billed**. Billed asks for a price, a currency and how it is charged (monthly, yearly or one time). The cost is shown in the server details, in the CSV and Excel exports, and as an optional **Cost** column in Inventory (View menu).
+
+Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing Cycle. Existing Excel files get them at the next save.
+
 ## Clients on a server: dates and billing
 - In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
-- Each client has **Added on**, **Removed on**, **Billing** (enabled or disabled), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
+- Each client has **Added on**, **Removed on**, **Billing** (**Billed**, **Not billed**, **Free of cost**, or your own wording with **+ Add your own**), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
 - Clients that were there before this feature have empty dates until you fill them in.
-- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes/No), Billed From, Billed To.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To.
 
 ## Hosting providers
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
@@ -115,6 +120,7 @@ The app can work directly on existing SQL Server tables that have the same layou
 - Names are matched without regard to capitals, spaces or underscores (`Client Apps`, `client_apps` and `ClientApps` are the same). For other names use `"tables": { "Servers": "tbl_hosts" }` and `"columns": { "Servers": { "Hostname": "FQDN" } }`, with the Excel names on the left.
 - Named instance: `"server": "HOST\\SQLEXPRESS"`. Internal server with its own certificate: `"trustServerCertificate": true`.
 - The password can come from the `MSSQL_PASSWORD` environment variable instead of the file.
+- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
 - The app never creates, changes or drops tables. A save only touches that server's rows, and is undone completely if any part fails.
 - Rows in the related tables are replaced when they are edited, so if such a table has extra columns the app does not know, that edit is refused rather than losing data.
 - Nothing is copied between Excel and SQL Server. The daily Excel backup and JSON import apply to Excel only, so back up the database yourself. Users and the activity log stay in the `data` folder.

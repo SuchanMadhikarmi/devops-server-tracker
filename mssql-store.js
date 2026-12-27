@@ -83,6 +83,7 @@ function toSql(sql, col, v, where) { // -> [driver type, value]
     if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) throw new StoreError(`${where}: ${s ? `"${s}" is not a date` : 'a date is required'}.`);
     return [sql.VarChar(8), s.replace(/-/g, '')]; // yyyymmdd is read the same way whatever the server's language
   }
+  if (col.type === 'bit' && !/^(yes|no|true|false|1|0|)$/i.test(s)) throw new StoreError(`${where}: this column only holds yes or no, so "${s}" cannot be saved.`);
   if (col.type === 'bit') return [sql.Bit, s === '' && col.nullable ? null : /^(yes|true|1)$/i.test(s)];
   if (!TEXT.includes(col.type)) throw new StoreError(`${where}: the app cannot write to a ${col.type} column.`);
   if (s.length > col.chars) throw new StoreError(`${where}: too long, the column holds ${col.chars} characters.`);

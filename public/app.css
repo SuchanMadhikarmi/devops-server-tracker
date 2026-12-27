@@ -75,7 +75,7 @@ main{grid-column:2;grid-row:1;padding:26px 32px 64px;min-width:0;width:100%;max-
 .pn{min-width:0;border-top:1px solid var(--line);padding-top:14px}.pn h3{margin:0 0 12px}.pn small{color:var(--mute)}
 .br{display:grid;grid-template-columns:140px 1fr 32px;gap:12px;align-items:center;margin:7px 0;font-size:13px}.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .br i{height:6px;border-radius:2px;background:linear-gradient(90deg,var(--acc) var(--w),var(--meter) var(--w))}.br b{text-align:right;font-weight:500}
-.cpsh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.cpsh h3{margin:0 auto 0 0}.cpsh select{width:auto}#cpsList{max-height:300px;overflow:auto}
+.cpsh{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}.cpsh h3{margin:0 auto 0 0}.cpsh select{width:auto}#cpsList{max-height:300px;overflow:auto}#cpsList.paged{max-height:none}
 button.br.cps{width:100%;grid-template-columns:180px 1fr 40px;border:0;background:none;padding:0 6px;margin:0;min-height:28px;text-align:left;font-weight:400;border-radius:4px}button.br.cps:hover{background:var(--sunk)}
 
 /* lists */
@@ -95,7 +95,7 @@ small.cap{display:flex!important;align-items:center;gap:8px}small.cap .mt{flex:1
 .clip{display:block;overflow:hidden;text-overflow:ellipsis}
 .tbox{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}.tbox th{position:sticky;top:0;z-index:1;box-shadow:0 1px 0 var(--line);border:0}.tbox tr:last-child td{border-bottom:0}
 .tbox.billbox{max-height:none;overflow:visible;border:0;border-radius:0}.billbox td,.billbox th{padding-left:8px}
-.st{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--okdot);flex:none}.st-warn::before{background:var(--warndot)}.st-bad::before{background:var(--baddot)}.st-none{color:var(--mute)}.st-none::before{background:none;box-shadow:inset 0 0 0 1.5px var(--line2)}
+.st{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--okdot);flex:none}.st-warn::before{background:var(--warndot)}.st-bad::before{background:var(--baddot)}.st-own::before{background:var(--mute)}.st-none{color:var(--mute)}.st-none::before{background:none;box-shadow:inset 0 0 0 1.5px var(--line2)}
 .chip{display:inline-block;padding:0 7px;border-radius:4px;font-size:12.5px;line-height:20px;background:var(--sunk);color:var(--mute);margin:1px 4px 1px 0;white-space:nowrap}.chip.ok{color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}
 .c-st .st{display:flex;margin-bottom:1px}
 .empty{padding:56px 24px;text-align:center;color:var(--mute)}
@@ -142,7 +142,7 @@ fieldset,details.fsd{border:0;border-top:1px solid var(--line);margin:28px 0 0;p
 .kv{display:grid;grid-template-columns:170px minmax(0,1fr);gap:6px 12px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0;overflow-wrap:anywhere}
 .tl div{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}.tl b{font-weight:500}.tl small{color:var(--mute);font-size:12.5px;text-align:right}
 .cdd>summary{cursor:pointer;padding-right:28px!important;border:1px solid var(--line2);border-radius:6px;padding:6px 10px;color:var(--ink)}.cddm{border:1px solid var(--line);border-radius:6px;padding:10px;margin-top:4px}.cddm .ck{max-height:200px;overflow:auto;margin-top:8px}
-.cltbl{max-height:460px}.cltbl td,.cltbl th{padding:7px 6px}.cltbl td:first-child,.cltbl th:first-child{padding-left:10px}.cltbl input[type=date]{width:128px;padding:4px 6px}.cltbl .bill{display:flex;gap:6px;align-items:center;margin:0}.cltbl button{padding:0 9px;border-color:transparent;background:none;color:var(--mute)}
+.cltbl{max-height:460px}.cltbl td,.cltbl th{padding:7px 6px}.cltbl td:first-child,.cltbl th:first-child{padding-left:10px}.cltbl select,.cltbl [data-own]{width:124px;padding-top:4px;padding-bottom:4px}.costx{margin:0}.cltbl input[type=date]{width:122px;padding:4px 6px}.cltbl .bill{display:flex;gap:6px;align-items:center;margin:0}.cltbl button{padding:0 9px;border-color:transparent;background:none;color:var(--mute)}
 .ctbox{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:6px;padding:0 10px}.ctbox:empty{display:none}[data-ctv].on{background:var(--pri);border-color:var(--pri);color:var(--priink)}
 
 /* jump menu */

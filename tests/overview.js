@@ -16,7 +16,7 @@ await p.screenshot({path:'10-one.png'});await p.selectOption('#cpsSel','');ok(aw
 const name=hs.name,open=async()=>{await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg [data-edit]').click()};
 const save=async()=>{await p.locator('#dlg [data-save]').click();await p.waitForTimeout(1200);return (await api()).find(s=>s.name===name)};
 const c=hs.clients[0],row=()=>p.locator(`#clt tr[data-c="${c}"]`),f=k=>row().locator(`[data-f=${k}]`);
-await open();await f('billing').check();await f('billedFrom').fill('2026-03-01');await f('billedTo').fill('2099-03-01');
+await open();await f('billing').selectOption('Yes');await f('billedFrom').fill('2026-03-01');await f('billedTo').fill('2099-03-01');
 await p.selectOption('#f_provider','__other');ok(await p.locator('#c_provider').isVisible(),'new provider box appears');
 await p.fill('#c_provider','Vianet <Cloud>');let s=await save();
 let e=s.clientLog.find(x=>x.client===c);
@@ -24,8 +24,8 @@ ok(e.billedFrom==='2026-03-01'&&e.billedTo==='2099-03-01','billing start and end
 ok(s.provider==='Vianet <Cloud>','custom provider saved');
 await open();ok(await p.locator('#f_provider').inputValue()==='Vianet <Cloud>'&&await f('billedTo').inputValue()==='2099-03-01','values shown when reopened');
 await f('billedTo').fill('2026-01-01');await p.locator('#dlg [data-save]').click();ok((await p.locator('#clErr').innerText()).includes('Billing end'),'end before start is blocked');
-await f('billedTo').fill('');await f('billing').uncheck();ok(await f('billedTo').inputValue()!=='','disabling fills the end date');
-await f('billing').check();await f('billedTo').fill('2026-06-30');await save();
+await f('billedTo').fill('');await f('billing').selectOption('No');ok(await f('billedTo').inputValue()!=='','disabling fills the end date');
+await f('billing').selectOption('Yes');await f('billedTo').fill('2026-06-30');await save();
 await p.locator('#rows tr',{hasText:name}).click();const txt=await p.locator('#dlg').innerText();console.log('SAVED',JSON.stringify((await api()).find(s=>s.name===name).clientLog.find(x=>x.client===c)),'| SHOWN',txt.split('\n').filter(l=>l.includes(c)).slice(0,2).join(' // '));console.log('ROWS',JSON.stringify(await p.locator('#dlg tbody tr',{hasText:c}).evaluateAll(r=>r.map(x=>x.innerHTML))));await p.locator('#dlg h3',{hasText:'Clients and billing'}).scrollIntoViewIfNeeded();await p.screenshot({path:'11-ended.png'});ok(txt.includes('Billing ended'),'past end date shows Ended');await p.locator('#dlg [data-x]').first().click();
 await p.locator('#add').click();ok((await p.locator('#f_provider option').allInnerTexts()).includes('Vianet <Cloud>'),'custom provider offered for new servers');
 await p.fill('#f_name','prov-test');await p.selectOption('#f_provider','__other');await p.fill('#c_provider','vianet <cloud>');await p.locator('#dlg [data-save]').click();await p.waitForTimeout(1200);

@@ -23,7 +23,7 @@ ok((await row(first).locator('[data-f=removed]').inputValue())===''&&await row(f
 await p.locator('#clk label',{hasText:first}).locator('input').uncheck();
 await p.fill('#f_clients','Zeta Test Co');await p.press('#f_clients','Enter');
 ok(await row('Zeta Test Co').count()===1&&await p.locator('#dlg').getAttribute('open')!==null,'typed client added with Enter');
-await row('Zeta Test Co').locator('[data-f=billing]').check();
+await row('Zeta Test Co').locator('[data-f=billing]').selectOption('Yes');
 ok((await row('Zeta Test Co').locator('[data-f=billedFrom]').inputValue())!=='','enabling billing fills Billed from');
 await row('Zeta Test Co').locator('[data-f=billedFrom]').fill('2026-11-01');
 await row('Zeta Test Co').locator('[data-f=added]').fill('2026-10-15');
@@ -34,7 +34,7 @@ ok(e&&e.added==='2026-10-15'&&e.billing==='Yes'&&e.billedFrom==='2026-11-01','ad
 ok(r&&r.removed!==''&&!s.clients.includes(first),'removed client kept in history, dropped from current list');
 ok(s.clients.includes('Zeta Test Co')&&s.containers.length===start.containers.length&&s.backupPaths.length===start.backupPaths.length,'containers and backup paths intact');
 await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg h3',{hasText:'Clients and billing'}).scrollIntoViewIfNeeded();await p.screenshot({path:'7-detail.png'});await p.locator('#dlg [data-x]').first().click();
-await open();await row('Zeta Test Co').locator('[data-f=billing]').uncheck();s=await save();
+await open();await row('Zeta Test Co').locator('[data-f=billing]').selectOption('No');s=await save();
 ok(s.clientLog.find(x=>x.client==='Zeta Test Co').billing==='No','billing can be disabled');
 await open();await row('Zeta Test Co').locator('[data-f=removed]').fill('2026-01-01');await p.locator('#dlg [data-save]').click();
 ok((await p.locator('#clErr').innerText()).includes('cannot'),'removal before added date is blocked');await p.locator('#dlg [data-x]').first().click();

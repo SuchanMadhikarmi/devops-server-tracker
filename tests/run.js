@@ -1,15 +1,16 @@
 // npm test                      every suite on Excel, then on the SQL Server stand-in
 // npm test -- ui billing        only these suites (on both)
 // npm test -- --excel ui        one storage type only (--excel or --sql)
+// npm test -- --keep ...        keep the screenshots and logs
 // Each suite gets its own temporary copy of the app with the demo data, so data/ is never touched. Suites run one at a time to save memory.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), ExcelJS = require('exceljs'), { SHEETS } = require('../schema');
-const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'billing-type', 'ui', 'saving'], SQL_ONLY = ['sql-api', 'sql-readonly'];
+const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'billing-type', 'ui', 'saving', 'cost', 'paging'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
 const args = process.argv.slice(2), pick = args.filter(a => !a.startsWith('--')), want = n => !pick.length || pick.includes(n);
 const unknown = pick.filter(n => ![...SHARED, ...SQL_ONLY].includes(n)); if (unknown.length) { console.error(`Unknown: ${unknown}. Suites: ${[...SHARED, ...SQL_ONLY].join(', ')}`); process.exit(1); }
 const jobs = [];
 if (!args.includes('--sql')) SHARED.filter(want).forEach(n => jobs.push([n, 'excel']));
-if (!args.includes('--excel')) { [...SHARED, 'sql-api'].filter(want).forEach(n => jobs.push([n, 'sql'])); ['sql-api', 'sql-readonly'].filter(want).forEach(n => jobs.push([n, 'sql read-only'])); }
+if (!args.includes('--excel')) { [...SHARED, 'sql-api', 'sql-no-cost-columns'].filter(want).forEach(n => jobs.push([n, 'sql'])); ['sql-api', 'sql-readonly'].filter(want).forEach(n => jobs.push([n, 'sql read-only'])); }
 
 function browser() {
   if (process.env.CHROME) return process.env.CHROME;
@@ -42,7 +43,7 @@ async function run(name, mode, tmp, chrome) {
   if (mode === 'excel') fs.copyFileSync(path.join(ROOT, 'demo-data/servers-demo.xlsx'), path.join(T, 'data/servers.xlsx'));
   else {
     fs.writeFileSync(path.join(T, 'data/mssql.json'), JSON.stringify({ enabled: true, readOnly: mode !== 'sql', server: 'fake', database: 'Demo', user: 'u', password: 'p' }));
-    Object.assign(srvEnv, { NODE_OPTIONS: `--require "${path.join(__dirname, 'fake-mssql/hook.js')}"`, FAKE_LOG: path.join(T, 'sql.log'), FAKE_DOWN: path.join(T, 'down'), FAKE_BAD: '1' });
+    Object.assign(srvEnv, { NODE_OPTIONS: `--require "${path.join(__dirname, 'fake-mssql/hook.js')}"`, FAKE_LOG: path.join(T, 'sql.log'), FAKE_DOWN: path.join(T, 'down'), FAKE_BAD: '1', ...(name === 'sql-no-cost-columns' ? { FAKE_OLD: '1' } : {}) });
   }
   const srv = spawn(process.execPath, ['server.js'], { cwd: T, env: srvEnv }); let log = '', out = '';
   srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
@@ -63,6 +64,6 @@ async function run(name, mode, tmp, chrome) {
     const r = await run(name, mode, tmp, chrome); pass += r.pass; fail += r.bad.length;
     console.log(`${r.bad.length ? 'FAIL' : 'ok  '} ${name} (${mode}): ${r.pass} passed`); r.bad.forEach(b => console.log('       ' + b));
   }
-  console.log(`\n${pass} checks passed, ${fail} failed.` + (fail ? ` Screenshots and logs: ${tmp}` : '')); if (!fail) fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(`\n${pass} checks passed, ${fail} failed.` + (fail || args.includes('--keep') ? ` Screenshots and logs: ${tmp}` : '')); if (!fail && !args.includes('--keep')) fs.rmSync(tmp, { recursive: true, force: true });
   process.exitCode = fail ? 1 : 0;
 })();
