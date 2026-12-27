@@ -14,7 +14,7 @@ const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client'
 const HS = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['clients','Clients',10],['cpu','Added CPU Cores',14],['ram','Added RAM GB',14],['disk','Added Storage GB',16],['capCpu','Actual CPU Cores',14],['capRam','Actual RAM GB',14],['capDisk','Actual Storage GB',16],['note','Note',30]];
 const BP = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['path','Backup Path',50],['type','Storage Type',24],['freq','Frequency',12]];
 const CT = [['sid','Server ID',10],['sname','Server Name',20],['name','Container',24],['image','Image / Service',30],['ports','Ports',26],['clients','Clients',70]];
-const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12]];
+const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12]];
 const NUM = ['cpu','ram','disk','capCpu','capRam','capDisk','clientCount'], LST = ['clients'];
 
 const val = v => v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10)
@@ -44,7 +44,7 @@ async function read() {
     o.clientApps = cas.filter(c => String(c.sid) === o.id).map(({ sid, sname, ...c }) => c);
     o.history = hs.filter(h => String(h.sid) === o.id).map(({ sid, sname, ...h }) => ({ ...h, date: String(h.date), clients: +h.clients || 0, cpu: +h.cpu || 0, ram: +h.ram || 0, disk: +h.disk || 0, capCpu: +h.capCpu || 0, capRam: +h.capRam || 0, capDisk: +h.capDisk || 0 }));
     o.backupPaths = bp.filter(b => String(b.sid) === o.id).map(({ sid, sname, ...b }) => b);
-    o.clientLog = cb.filter(c => String(c.sid) === o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: String(c.billing) === 'Yes' ? 'Yes' : 'No', billedFrom: String(c.billedFrom) }));
+    o.clientLog = cb.filter(c => String(c.sid) === o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: String(c.billing) === 'Yes' ? 'Yes' : 'No', billedFrom: String(c.billedFrom), billedTo: String(c.billedTo) }));
     o.containers = ct.filter(c => String(c.sid) === o.id).map(c => ({ name: String(c.name), image: String(c.image), ports: String(c.ports), clients: String(c.clients).split(/[;,]/).map(x => x.trim()).filter(Boolean) }));
     return o;
   });
