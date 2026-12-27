@@ -165,6 +165,10 @@ app.get('/api/audit', need('admin'), (req, res) => {
 
 // ---------- server data ----------
 const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof mssql.StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Server error' }); });
+app.use('/api/servers', (req, res, next) => { // so a refused or failed save can be traced in the app log
+  if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode >= 400) console.error(new Date().toISOString(), 'save not accepted:', req.method, req.originalUrl, res.statusCode); });
+  next();
+});
 const short = v => { const s = typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); return s.length > 80 ? s.slice(0, 77) + '...' : s; };
 app.get('/api/servers', need(), h(async (req, res) => res.json(await read())));
 const changes = (o, s) => Object.keys({ ...o, ...s }).filter(k => k !== 'id' && JSON.stringify(o[k] ?? '') !== JSON.stringify(s[k] ?? '')).slice(0, 12).map(k => ({ field: k, from: short(o[k]), to: short(s[k]) }));

@@ -1,0 +1,28 @@
+const fs=require('fs');const [,,url,,T]=process.argv;const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+const log=()=>fs.readFileSync(T+'/sql.log','utf8').trim().split('\n').map(x=>JSON.parse(x)),writes=()=>log().filter(q=>/^(INSERT|UPDATE|DELETE)/.test(q));
+(async()=>{let r=await fetch(url+'/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username:'admin',password:'scratch-pass-123'})});const ck=r.headers.get('set-cookie').split(';')[0];
+const call=async(m,u,b)=>{const r=await fetch(url+u,{method:m,headers:{'Content-Type':'application/json',cookie:ck},body:b?JSON.stringify(b):undefined});return{s:r.status,j:await r.json().catch(()=>({}))}};
+const get=async()=>(await call('GET','/api/servers')).j,one=async id=>(await get()).find(s=>s.id===id),cp=x=>JSON.parse(JSON.stringify(x)),put=(s,was)=>call('PUT','/api/servers/'+encodeURIComponent(s.id),was?{...s,_was:was}:s);
+const me=(await call('GET','/api/me')).j,all=await get();
+if(me.readOnly){const s=cp(all[0]);s.owner='X';const a=await put(s,all[0]),b=await call('DELETE','/api/servers/'+s.id);ok(a.s===403&&b.s===403,'read-only: edit and delete refused: '+a.j.error);ok(writes().length===0,'read-only: no write statement was sent');ok(JSON.stringify(await get())===JSON.stringify(all),'read-only: data the same');return}
+const seed=JSON.parse(fs.readFileSync(process.env.FAKE_SEED)),{assemble}=require(T+'/schema.js');const want=assemble(seed);
+const diff=[];want.forEach((w,i)=>{for(const k in w)if(JSON.stringify(w[k])!==JSON.stringify(all[i][k]))diff.push(w.name+'.'+k+' '+JSON.stringify(w[k]).slice(0,60)+' vs '+JSON.stringify(all[i][k]).slice(0,60))});ok(all.length===15&&!diff.length,'SQL Server gives the same data as Excel '+diff.slice(0,3).join(' | '));
+const big=all.find(s=>s.containers.length>5&&s.history.length>1);let n=writes().length;
+let r1=await put(big,big);ok(r1.s===200&&writes().length===n,'saving without a change writes nothing');
+let e=cp(big);e.owner='New owner';r1=await put(e,big);let w=writes().slice(n);ok(w.length===1&&/^UPDATE \[dbo\]\.\[Servers\] SET \[Owner\] = @p0 WHERE \[ID\] = @id$/.test(w[0]),'one field changed: one column written: '+w[0]);
+const others=l=>JSON.stringify(l.filter(s=>s.id!==big.id));ok(others(await get())===others(all),'other servers untouched');
+let cur=await one(big.id);e=cp(cur);e.name='renamed-01';n=writes().length;await put(e,cur);w=writes().slice(n);ok(w.every(q=>/^UPDATE/.test(q))&&(await one(big.id)).name==='renamed-01','rename updates names only, '+w.length+' updates');
+cur=await one(big.id);const A=cp(cur),B=cp(cur);A.notes='note from A';B.cpu=28;await put(A,cur);const rb=await put(B,cur);let now=await one(big.id);ok(rb.s===200&&now.notes==='note from A'&&now.cpu===28,'two people, different fields: both kept');
+cur=await one(big.id);const C=cp(cur),D=cp(cur);C.notes='C';D.notes='D';await put(C,cur);const rd=await put(D,cur);ok(rd.s===409&&(await one(big.id)).notes==='C','two people, same field: second is told: '+rd.j.error);
+cur=await one(big.id);e=cp(cur);e.owner='half';e.containers[0].name='FAILHERE';const rf=await put(e,cur);ok(rf.s===400&&JSON.stringify(await one(big.id))===JSON.stringify(cur),'failure half way: everything undone: '+rf.j.error);
+e=cp(cur);e.ram=1.5;const rw=await put(e,cur);ok(rw.s===400&&/whole numbers/.test(rw.j.error),'decimal in a whole-number column refused, not cut: '+rw.j.error);
+e=cp(cur);e.removal='31/12/2026';ok((await put(e,cur)).s===400,'bad date refused');
+e=cp(cur);e.removal='2027-06-30';e.clientLog=[{client:"O'Brien; DROP TABLE x--",added:'2026-01-01',removed:'',billing:'Yes',billedFrom:'2026-01-01',billedTo:'2026-12-31'}];await put(e,cur);now=await one(big.id);ok(now.removal==='2027-06-30'&&JSON.stringify(now.clientLog)===JSON.stringify(e.clientLog),'dates, billing and awkward text come back exactly');
+e=cp(now);e.removal='';await put(e,now);ok((await one(big.id)).removal==='','a date can be cleared');
+const ns={...cp(big),id:'new123',name:'brand-new'};ok((await put(ns)).s===200&&JSON.stringify((await one('new123')).containers)===JSON.stringify(ns.containers),'new server with all its rows');ok((await put(ns)).s===409,'same ID again is refused');
+const before=await get();await call('DELETE','/api/servers/new123');ok(JSON.stringify(await get())===JSON.stringify(before.filter(s=>s.id!=='new123')),'delete removes only that server');ok((await put(cp(ns),ns)).s===409,'editing a deleted server is refused');
+const x=await fetch(url+'/api/export.xlsx',{headers:{cookie:ck}}),wb=new(require('exceljs')).Workbook();await wb.xlsx.load(Buffer.from(await x.arrayBuffer()));ok(wb.worksheets.length===7&&wb.getWorksheet('Servers').rowCount===16,'Excel download works');
+fs.writeFileSync(T+'/down','');const dn=await call('GET','/api/servers');ok(dn.s===503&&!Array.isArray(dn.j),'database down: clear message, no fallback: '+dn.j.error);fs.unlinkSync(T+'/down');ok((await get()).length===15,'works again when the database is back');
+ok(!fs.existsSync(T+'/data/servers.xlsx'),'no Excel file is written in SQL Server mode');
+ok(!log().some(q=>/\b(CREATE|ALTER|TRUNCATE|DROP|MERGE)\b/i.test(q))&&writes().every(q=>/^INSERT|WHERE \[(ID|Server ID|server_id)\] = @id$/.test(q)),'every update and delete is limited to one server');
+})().catch(e=>{console.error('Error',e);process.exit(1)});

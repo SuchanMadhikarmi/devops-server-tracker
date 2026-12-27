@@ -4,6 +4,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 DevOps Server Tracker: a server inventory web app (Express + vanilla JS) that stores its data in an Excel file or in existing SQL Server tables. This is the active version (12262026). The older 12242026 copy two folders up is kept only for reference; do not edit it.
 
+Read `HANDOVER.md` first: current state, decisions to keep and open points. Update it when a piece of work is finished.
+
 ## Commands
 
 ```sh
@@ -15,7 +17,7 @@ npm run demo -- --force         # replace existing data (a backup is kept first)
 npm run check-mssql             # read-only check of the SQL Server settings, tables and columns
 ```
 
-There is no build step, linter or test suite. To check a change, run against a throwaway data folder so the real `data/` is never touched:
+There is no build step or linter. `npm test` runs the browser and API checks in `tests/` on Excel and on a SQL Server stand-in; `npm test -- --excel ui billing` runs only some (see the top of `tests/run.js`). To try a change by hand, run against a throwaway data folder so the real `data/` is never touched:
 
 ```sh
 export DATA_DIR=/some/tmp/dir PORT=auto ADMIN_PASSWORD=scratch-pass-123
@@ -53,7 +55,7 @@ UI code is copied between `public/index.html` and both HTML files, so a UI chang
 - Non-GET requests are rejected if the `Origin` hostname does not match the host (ports ignored).
 
 **Frontend (`public/index.html`)**
-- All servers are held in the global `S`. Code mutates `S`, then calls `save()` and `render()`. `save()` compares each server with the `synced` snapshots and sends a PUT or DELETE for each difference; `pull()` reloads everything every 60 seconds unless a dialog is open. PUT sends the whole server record, so the last write wins.
+- All servers are held in the global `S`. Code mutates `S`, then calls `save()` and `render()`. `save()` compares each server with the `synced` snapshots and sends a PUT or DELETE for each difference; `synced` is updated only when the server confirms, failed saves are retried (`later()`), and unsaved edits are carried over a forced sign-in (`toLogin()`, `restore()`); `pull()` reloads everything every 60 seconds unless a dialog is open. PUT sends the whole server record, so the last write wins.
 - `saveForm()` generates the `upgrades` and `history` rows when specs or client counts change. The server does not.
 - The script contains leftover earlier definitions of some functions. `save()` and `charts()` are each declared twice (in the HTML version `pull()` is too), and the later one wins. Edit the last definition.
 - The Analytics tab is driven by lookup tables: `DIMS` (group-by), `MET` (metrics), `SP` (special filters behind the warning cards) and `AF` (active filter state), all rendered by `anaRender()`.

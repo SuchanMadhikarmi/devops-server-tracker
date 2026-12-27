@@ -462,9 +462,28 @@ $("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r
 function dl(name,txt,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
 $("#expx").onclick=()=>{location.href="/api/export.xlsx"};
 const SRC=()=>ME?.storage==="mssql"?"SQL Server":"Excel";
-async function api(m,u,b){try{const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(r.status===401){location.href="/login.html";return}if(!r.ok&&r.status!==500){const j=await r.json().catch(()=>({}));$("#mode").textContent="\u26a0 "+(ME?.storage==="mssql"&&j.error||(r.status===403?"View-only access. Change not saved.":"Save failed. Check the server."));if(r.status!==503)pull();return}if(!r.ok)throw 0;$("#mode").textContent="Saved to "+SRC()+" at "+new Date().toLocaleTimeString()}catch(e){$("#mode").textContent="\u26a0 Save failed. Check the server."}}
-function save(){S.forEach(s=>{const j=JSON.stringify(s);if(synced[s.id]!==j){const was=synced[s.id];synced[s.id]=j;api("PUT","/api/servers/"+encodeURIComponent(s.id),was&&ME?.storage==="mssql"?{...s,_was:JSON.parse(was)}:s)}});Object.keys(synced).forEach(id=>{if(!S.some(s=>s.id===id)){delete synced[id];api("DELETE","/api/servers/"+encodeURIComponent(id))}})}
-async function pull(){try{const r=await fetch("/api/servers");if(r.status===401){location.href="/login.html";return}if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error);S=await r.json();synced={};S.forEach(s=>synced[s.id]=JSON.stringify(s));if(!$("#mode").classList.contains("show"))$("#mode").textContent="Connected";render()}catch(e){const t=e.name==="Error"&&e.message&&e.message!=="Server error"?e.message:"Cannot reach the server";$("#mode").textContent="\u26a0 "+t;if(!S.length)$("#alerts").innerHTML=`<p class="al bad">${esc(t)}</p>`}}
+// synced = what the server is known to hold; sent = saves on their way. A change stays "unsaved" until the server confirms it.
+const sent={},RETRY="trk-unsaved";let retryT=null;
+const say=(t,hold)=>{const m=$("#mode");if(hold)m.dataset.hold="1";else delete m.dataset.hold;if(m.textContent!==t||hold)m.textContent=t};
+const unsaved=()=>S.some(s=>synced[s.id]!==JSON.stringify(s))||Object.keys(synced).some(id=>!S.some(s=>s.id===id));
+function toLogin(){ // signed out: keep unsaved changes for after the next sign-in
+if(unsaved())try{sessionStorage.setItem(RETRY,JSON.stringify({user:ME?.username,set:S.filter(s=>synced[s.id]!==JSON.stringify(s)).map(s=>[s,synced[s.id]||null]),del:Object.keys(synced).filter(id=>!S.some(s=>s.id===id)).map(id=>[id,synced[id]])}))}catch(e){}
+S=[];synced={};location.href="/login.html"}
+function later(t){say("\u26a0 Not saved yet: "+t+" Keep this page open, it will try again.",true);clearTimeout(retryT);retryT=setTimeout(save,5000)}
+async function api(m,id,body,done){sent[id]=1;let r,j={};try{r=await fetch("/api/servers/"+encodeURIComponent(id),{method:m,headers:{"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined});if(!r.ok)j=await r.json().catch(()=>({}))}catch(e){delete sent[id];later("the app cannot be reached.");return}
+delete sent[id];
+if(r.status===401){toLogin();return}
+if(r.ok){done();if(unsaved())save();else{clearTimeout(retryT);say("Saved to "+SRC()+" at "+new Date().toLocaleTimeString())}return}
+if(r.status>=500){later(r.status===503&&j.error?j.error:SRC()==="Excel"?"the Excel file could not be written. Close it if it is open in Excel.":"the app reported a problem.");return}
+say("\u26a0 Change not saved: "+(r.status===403&&SRC()==="Excel"&&!j.error?.startsWith("Blocked")?"your account is view-only.":j.error||"the app refused it (code "+r.status+")."));pull(true)}
+function save(){S.forEach(s=>{const j=JSON.stringify(s),was=synced[s.id];if(was!==j&&!sent[s.id])api("PUT",s.id,was&&ME?.storage==="mssql"?{...s,_was:JSON.parse(was)}:s,()=>{synced[s.id]=j})});Object.keys(synced).forEach(id=>{if(!sent[id]&&!S.some(s=>s.id===id))api("DELETE",id,null,()=>{delete synced[id]})})}
+async function pull(drop){if(!drop&&unsaved()){save();return}
+try{const r=await fetch("/api/servers");if(r.status===401){toLogin();return}if(!r.ok)throw new Error((await r.json().catch(()=>({}))).error);const L=await r.json();if(!drop&&unsaved())return;S=L;synced={};S.forEach(s=>synced[s.id]=JSON.stringify(s));if(!$("#mode").classList.contains("show"))say("Connected");restore();render()}catch(e){const t=e.name==="Error"&&e.message&&e.message!=="Server error"?e.message:"Cannot reach the app";say("\u26a0 "+t);if(!S.length)$("#alerts").innerHTML=`<p class="al bad">${esc(t)}</p>`}}
+async function restore(){let k;try{k=JSON.parse(sessionStorage.getItem(RETRY));sessionStorage.removeItem(RETRY)}catch(e){}if(!k)return;
+const me=ME||await jf("GET","/api/me").catch(()=>null);if(!me||(k.user&&k.user!==me.username))return;let lost=0; // only put back changes nobody else has overtaken
+k.set.forEach(([s,was])=>{const i=S.findIndex(x=>x.id===s.id);if((synced[s.id]||null)!==was)lost++;else if(i<0)S.push(s);else S[i]=s});k.del.forEach(([id,was])=>{if(synced[id]===was)S=S.filter(x=>x.id!==id);else lost++});
+if(unsaved())save();render();if(lost)say("\u26a0 "+lost+" unsaved change"+(lost===1?" was":"s were")+" dropped because the server was changed meanwhile.")}
+addEventListener("beforeunload",e=>{if(S.length&&unsaved())e.preventDefault()});
 const PAL=["#2a78d6","#1baf7a","#eda100","#e34948","#4a3aa7","#eb6834","#8a94a0","#b4bcc5"],PAL_DARK=["#3987e5","#199e70","#c98500","#e0445c","#9085e9","#d95926","#7d8794","#56606b"],PAL_LIGHT=[...PAL],CH={};
 function mk(id,type,labels,datasets,o={}){CH[id]&&CH[id].destroy();$("#"+id).parentElement.classList.toggle("empty",!labels.length);const cs=getComputedStyle(document.documentElement),mute=cs.getPropertyValue("--mute").trim(),line=cs.getPropertyValue("--line").trim(),sc=o.scales||{};
 Chart.defaults.font.family=getComputedStyle(document.body).fontFamily;Chart.defaults.font.size=12;Chart.defaults.elements.bar.borderRadius=3;Chart.defaults.datasets.doughnut.cutout="66%";Chart.defaults.elements.arc.borderColor=cs.getPropertyValue("--panel").trim();Chart.defaults.datasets.bar.maxBarThickness=20;Chart.defaults.plugins.legend.labels.boxWidth=10;Chart.defaults.plugins.legend.labels.boxHeight=10;

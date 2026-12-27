@@ -1,0 +1,49 @@
+# Handover
+
+Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v8-reliable-saving`.
+How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
+
+## Start here
+```sh
+npm install
+npm start          # http://localhost:3000
+npm test           # all checks, on throwaway copies; data/ is never touched
+```
+Sign in as `admin`. If the password is lost, see "Lost the only admin password?" in `README.md`.
+
+## Versions (GitHub: SuchanMadhikarmi/devops-server-tracker, branch main)
+| Tag | What it added |
+|---|---|
+| `v1-original` | The app as first received |
+| `v2-client-billing` | Dates and billing per client, client drop-down, Inactive servers page |
+| `v3-billing-dates-providers` | Billing end date, own hosting providers, clients per server for all servers |
+| `v4-billing-page` | Billing page in the sidebar, listing every server |
+| `v5-analytics-billing` | Billing tab in Analytics |
+| `v6-redesign` | New design, Ctrl K menu, Shared/Dedicated filter on Billing |
+| `v7-sql-server` | SQL Server as an alternative to Excel |
+| `v8-reliable-saving` | Edits are kept and retried when saving fails; tests and this handover added |
+
+To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
+`data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
+
+## Decisions to keep
+- **Design:** plain white pages with thin lines, not cards. Blue means data or selection; green, amber and red mean status (some Analytics charts also use them to tell categories apart). Main buttons are near-black. No gradients, no capital-letter labels. It must stay easy to navigate and feel premium.
+- **SQL Server:** the tables already exist and belong to the company. The app never creates, alters or rebuilds them, starts read-only, writes only what changed for one server, and never falls back to Excel when the database is down.
+- **Saving:** a change stays "unsaved" in the page until the server confirms it. If the app cannot be reached it retries every 5 seconds, and after a forced sign-in it is saved again. Do not let `pull()` overwrite unsaved changes.
+- **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
+
+## Open points
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`.
+2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
+3. In Excel mode, two people editing the same server at once: the last save wins silently. SQL Server mode handles this.
+4. The forced password change at first sign-in is only enforced by the page, not by the server.
+5. A Docker container with only its image filled in is dropped when saving.
+6. `npm audit` reports 3 problems in `exceljs` and packages it uses. The automatic fix would install a much older `exceljs`, so it was not applied.
+
+## Working on it
+- If someone reports that saving fails, look in the app log for "save not accepted" or an error. If there is neither, the request never reached the app: check that it is running and on which address the page is open.
+- `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
+- Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
+- Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.
+- When adding a feature, add a check to the matching file in `tests/` and list any new suite in `tests/run.js`.
+- `mssql` is kept on `tedious` 19 (`overrides` in `package.json`), because version 20 needs Node 22 and the deployment guide uses Node 20.

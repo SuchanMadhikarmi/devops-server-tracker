@@ -37,7 +37,7 @@
   const mode = q('#mode'); let timer; mode.setAttribute('role', 'status');
   new MutationObserver(() => {
     const t = mode.textContent; if (!t || /^Connected/.test(t)) return;
-    mode.classList.add('show'); clearTimeout(timer); timer = setTimeout(() => mode.classList.remove('show'), t.startsWith('\u26a0') ? 8000 : 2600);
+    mode.classList.add('show'); clearTimeout(timer); if (mode.dataset.hold) return; timer = setTimeout(() => mode.classList.remove('show'), t.startsWith('\u26a0') ? 8000 : 2600);
   }).observe(mode, { childList: true, characterData: true, subtree: true });
 
   // ---- section tabs at the top of the drawer, following the scroll position

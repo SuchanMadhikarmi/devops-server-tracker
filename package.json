@@ -7,7 +7,8 @@
     "start": "node server.js",
     "demo": "node tools/setup-data.js demo",
     "template": "node tools/setup-data.js template",
-    "check-mssql": "node tools/check-mssql.js"
+    "check-mssql": "node tools/check-mssql.js",
+    "test": "node tests/run.js"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^6.0.0",
@@ -19,5 +20,8 @@
   },
   "overrides": {
     "tedious": "^19.2.2"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.1"
   }
 }
