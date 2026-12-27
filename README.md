@@ -94,3 +94,14 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 - The server details show a table **By container** and **By client** (which container and port each client uses), with search, a warning if two containers use the same host port, and clients not yet on any container.
 - Inventory search finds a port, container or client. Optional table column **Containers**. Analytics shows containers by image, servers with most containers, and data-quality checks.
 - Excel sheet **Containers**: Server ID, Server Name, Container, Image / Service, Ports, Clients.
+
+## Clients on a server: dates and billing
+- In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
+- Each client has **Added on**, **Removed on**, **Billing** (enabled or disabled) and **Billed from**. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
+- Clients that were there before this feature have empty dates until you fill them in.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes/No), Billed From.
+
+## Inactive servers
+Servers with status **Not working** or **Decommissioned** are listed under **Inactive servers**, not in Inventory.
+
+The plain HTML version (`html-version/`) does not have these two features yet. Saving or exporting there drops the Client Billing sheet.

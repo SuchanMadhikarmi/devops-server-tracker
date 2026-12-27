@@ -32,7 +32,7 @@ npm run demo && npm start       # the chosen port is printed at start-up
 UI code is copied between `public/index.html` and both HTML files, so a UI change usually has to be made in all three. The HTML files are over 1 MB with inlined minified libraries (xlsx, Chart.js): search with `grep -n ... | cut -c1-200` rather than reading them whole.
 
 **Excel storage (`server.js`)**
-- `DATA_DIR/servers.xlsx` has six sheets: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Containers. The column tables `F`, `U`, `CA`, `HS`, `BP`, `CT` (`[key, header, width]`) are the schema. The last five sheets are joined to servers by `Server ID` and nested on each server as `upgrades`, `clientApps`, `history`, `backupPaths`, `containers`.
+- `DATA_DIR/servers.xlsx` has seven sheets: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Containers, Client Billing. The column tables `F`, `U`, `CA`, `HS`, `BP`, `CT`, `CB` (`[key, header, width]`) are the schema. The last six sheets are joined to servers by `Server ID` and nested on each server as `upgrades`, `clientApps`, `history`, `backupPaths`, `containers`, `clientLog`.
 - Every request re-reads the workbook, and every write rebuilds the whole file. Anything not in the column tables is silently lost on save.
 - Columns are matched by header text, falling back to position. Renaming a header breaks existing users' files.
 - Server data routes must go through the `h()` wrapper, which serialises file access via `lock()`. `write()` makes the daily backup and replaces the file atomically.
@@ -51,6 +51,9 @@ UI code is copied between `public/index.html` and both HTML files, so a UI chang
 - The script contains leftover earlier definitions of some functions. `save()` and `charts()` are each declared twice (in the HTML version `pull()` is too), and the later one wins. Edit the last definition.
 - The Analytics tab is driven by lookup tables: `DIMS` (group-by), `MET` (metrics), `SP` (special filters behind the warning cards) and `AF` (active filter state), all rendered by `anaRender()`.
 - Values put into HTML strings must go through `esc()`.
+- Clients: `clientLog` holds one record per stay (`added`, `removed`, `billing` Yes/No, `billedFrom`), and `clients` holds only the names currently on the server. `saveForm()` derives `clients` from the log; keep them in step. `logOf()` fills in records for older data that has none. The form code is `clFs()`/`clSet()`, the details view `clDetail()`.
+- Inventory and Inactive servers share `#invMain`; the `OFF` flag picks the view and `isOff()` defines inactive (`OFFST`). Inventory totals, alerts and overview count working servers only.
+- The plain HTML version does not yet have client billing or the Inactive view, and drops the Client Billing sheet on export.
 - Docker containers: the form section is `ctFs()`/`ctRow()`, the details view is `ctDetail()`, and `portConflicts()` finds duplicate host ports (used in the details view and the `portdup` check in `SP`). In Excel, a container's clients are one cell joined with `; `. `$("#dlg").oninput` and `.onchange` are single assigned handlers, so extend them rather than reassigning.
 
 ## Deployment
