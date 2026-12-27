@@ -1,6 +1,6 @@
 # DevOps Server Tracker (Excel-backed, with login)
 
-All server data is stored in an Excel file: `data/servers.xlsx` (sheets: Servers, Upgrades, Client Apps).
+All server data is stored in an Excel file: `data/servers.xlsx`.
 A copy is made to `data/backups/` once a day. Users are kept in `data/users.json` (passwords are hashed, never stored in plain text).
 Every login, password change, user change and server change is written to `data/audit.log` (view it in the app under "Activity log").
 
@@ -16,7 +16,7 @@ Every login, password change, user change and server change is written to `data/
 - **editor**: add, edit and delete servers, import, export
 - **viewer**: read only (can view, filter, see charts, export)
 
-Create users in the app: sidebar > Manage users. New users get a temporary password and must change it at first sign in.
+Create users in the app: click your name at the bottom of the sidebar, then Manage users. New users get a temporary password and must change it at first sign in.
 
 ## Security built in
 - Passwords hashed with scrypt; 10 character minimum
@@ -40,7 +40,7 @@ Create users in the app: sidebar > Manage users. New users get a temporary passw
 - Lost the only admin password? Stop the app, delete `data/users.json`, start again and a new one-time admin password is printed. Servers and activity log are untouched.
 
 ## Logo
-Admins: sidebar > **Change logo** (PNG, JPG, WEBP or SVG, up to 500 KB). It appears in the sidebar and on the sign-in page for everyone. **Reset logo** brings back the default. The image is stored in `data/logo.json`.
+Admins: click your name at the bottom of the sidebar, then **Change logo** (PNG, JPG, WEBP or SVG, up to 500 KB). It appears in the sidebar and on the sign-in page for everyone. **Reset logo** brings back the default. The image is stored in `data/logo.json`.
 (In the plain HTML files, put a file named `logo.png` next to the page to show your logo to everyone, or use Change logo to set it for your own browser only.)
 
 ## What is in this folder
@@ -73,7 +73,7 @@ In the add/edit form, the section **Backup paths per client** records where each
 - **Client** (leave empty for a backup of the whole server), **Backup path or location** (e.g. `/backup/acme`, `s3://bucket/acme`, `\\nas02\share\acme`), **Type** (Local disk, NAS / network share, Cloud storage, Remote server, Offline / tape, Other) and **Frequency** (Daily, Weekly, Monthly, Real-time, Manual).
 - **Add a row for each client** creates a blank row for every client listed on the server, so none is forgotten.
 - The server details show the backup table, and a warning "No backup path yet" naming clients that have none.
-- Excel sheet **Backup Paths**: Server ID, Server Name, Client, Backup Path, Storage Type, Frequency. Optional table column **Backup paths** (Columns menu) shows the count; search also finds paths.
+- Excel sheet **Backup Paths**: Server ID, Server Name, Client, Backup Path, Storage Type, Frequency. Optional table column **Backup paths** (View menu) shows the count; search also finds paths.
 
 ## Analytics (built for 300+ servers)
 The Analytics tab has five sub-tabs and one filter bar that applies to everything on the page:
@@ -105,7 +105,7 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
 
 ## Billing page
-**Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status cards, search, filters, sorting and CSV export. **Ending soon** means the billing end date is within 30 days.
+**Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status buttons, search, filters (including shared or dedicated servers), sorting and CSV export. **Ending soon** means the billing end date is within 30 days.
 
 **Analytics > Billing** shows billing status, clients by server and provider, end dates by month and what has ended or ends within 30 days. It follows the Analytics filters.
 

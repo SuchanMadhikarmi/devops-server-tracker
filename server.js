@@ -205,7 +205,7 @@ app.get('/api/export.xlsx', need(), h(async (req, res) => { if (!fs.existsSync(F
 
 // ---------- logo (anyone can see it, only admins can change it) ----------
 const LOGOF = path.join(DIR, 'logo.json');
-const DEFAULT_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#2563eb"/><g fill="#fff"><rect x="14" y="14" width="36" height="10" rx="3"/><rect x="14" y="27" width="36" height="10" rx="3"/><rect x="14" y="40" width="36" height="10" rx="3"/></g><g fill="#2563eb"><circle cx="21" cy="19" r="2"/><circle cx="21" cy="32" r="2"/><circle cx="21" cy="45" r="2"/></g><g fill="#22c55e"><circle cx="44" cy="19" r="1.8"/><circle cx="44" cy="32" r="1.8"/><circle cx="44" cy="45" r="1.8"/></g></svg>`;
+const DEFAULT_LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" fill="#15181c"/><g fill="#fff"><rect x="14" y="14" width="36" height="10" rx="3"/><rect x="14" y="27" width="36" height="10" rx="3"/><rect x="14" y="40" width="36" height="10" rx="3"/></g><g fill="#15181c"><circle cx="21" cy="19" r="2"/><circle cx="21" cy="32" r="2"/><circle cx="21" cy="45" r="2"/></g><g fill="#22c55e"><circle cx="44" cy="19" r="1.8"/><circle cx="44" cy="32" r="1.8"/><circle cx="44" cy="45" r="1.8"/></g></svg>`;
 app.get('/logo', (req, res) => {
   let l; try { l = JSON.parse(fs.readFileSync(LOGOF, 'utf8')); } catch {}
   res.set({ 'Content-Type': l ? l.type : 'image/svg+xml', 'Cache-Control': 'no-cache', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" });
@@ -223,6 +223,7 @@ app.delete('/api/logo', need('admin'), (req, res) => { try { fs.unlinkSync(LOGOF
 const PUB = path.join(__dirname, 'public');
 app.get(['/', '/index.html'], (req, res) => sess(req) ? res.sendFile(path.join(PUB, 'index.html')) : res.redirect('/login.html'));
 app.use(express.static(PUB, { index: false }));
+app.use('/fonts', express.static(path.join(__dirname, 'node_modules/@fontsource')));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules/chart.js/dist')));
 
 const srv = app.listen(PORT, () => console.log(`DevOps Server Tracker running. Open: http://localhost:${srv.address().port}\nExcel file: ${FILE}\nUsers file: ${USERS}`));
