@@ -1,5 +1,6 @@
-// DevOps Server Tracker: Excel-backed server inventory with user login, roles and an activity log
+// DevOps Server Tracker: server inventory (stored in Excel or SQL Server) with user login, roles and an activity log
 const express = require('express'), ExcelJS = require('exceljs'), fs = require('fs'), path = require('path'), crypto = require('crypto');
+const { SHEETS, assemble, flatten } = require('./schema'), mssql = require('./mssql-store');
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch {}
 const rawPort = String(process.env.PORT || cfg.port || 3000).trim().toLowerCase(); // PORT setting beats config.json
 const PORT = rawPort === 'auto' ? 0 : Number(rawPort);                              // 0 = let the system pick any free port
@@ -8,19 +9,13 @@ const DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
 const FILE = path.join(DIR, 'servers.xlsx'), USERS = path.join(DIR, 'users.json'), AUDIT = path.join(DIR, 'audit.log');
 const SECURE = process.env.COOKIE_SECURE === '1', TTL = (+process.env.SESSION_HOURS || 8) * 3600e3;
 
-const F = [['id','ID',10],['name','Name',20],['host','Hostname',24],['ip','IP Address',15],['provider','Provider',14],['location','Location',16],['env','Environment',13],['status','Status',13],['type','Server Type',12],['clients','Clients',28],['apps','Applications',30],['os','OS',14],['osv','OS Version',12],['osEol','OS End of Life',14],['cpu','CPU Cores',10],['ram','RAM GB',9],['disk','Storage GB',11],['diskType','Storage Type',12],['created','Created',12],['owner','Owner',16],['removal','Removal Date',13],['backup','Backup',14],['capCpu','Actual CPU Cores',12],['capRam','Actual RAM GB',12],['capDisk','Actual Storage GB',14],['clientCount','Number of Clients',12],['hostModel','Hosting Model',24],['notes','Notes',34]];
-const U = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['what','Component',12],['from','From',16],['to','To',16],['note','Reason',34],['kind','Change',11]];
-const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['name','Application',24],['url','URL',44]];
-const HS = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['clients','Clients',10],['cpu','Added CPU Cores',14],['ram','Added RAM GB',14],['disk','Added Storage GB',16],['capCpu','Actual CPU Cores',14],['capRam','Actual RAM GB',14],['capDisk','Actual Storage GB',16],['note','Note',30]];
-const BP = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['path','Backup Path',50],['type','Storage Type',24],['freq','Frequency',12]];
-const CT = [['sid','Server ID',10],['sname','Server Name',20],['name','Container',24],['image','Image / Service',30],['ports','Ports',26],['clients','Clients',70]];
-const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12]];
-const NUM = ['cpu','ram','disk','capCpu','capRam','capDisk','clientCount'], LST = ['clients'];
-
 const val = v => v == null ? '' : v instanceof Date ? v.toISOString().slice(0, 10)
   : typeof v === 'object' ? (v.result ?? v.text ?? (v.richText ? v.richText.map(t => t.text).join('') : '')) : v;
 
-async function read() {
+// With DATA_DIR/mssql.json switched on, servers live in SQL Server; otherwise in the Excel file. A mistake in that file stops the app instead of quietly using Excel.
+let SQL = null; try { const c = mssql.loadConfig(DIR); if (c) SQL = mssql.createStore(c); } catch (e) { console.error(e.message); process.exit(1); }
+
+async function readExcel() {
   if (!fs.existsSync(FILE)) return [];
   const wb = new ExcelJS.Workbook(); await wb.xlsx.readFile(FILE);
   const rows = (ws, cols) => {
@@ -33,21 +28,22 @@ async function read() {
     });
     return out;
   };
-  const ups = rows(wb.getWorksheet('Upgrades'), U), cas = rows(wb.getWorksheet('Client Apps'), CA), hs = rows(wb.getWorksheet('Capacity History'), HS), bp = rows(wb.getWorksheet('Backup Paths'), BP), ct = rows(wb.getWorksheet('Containers'), CT), cb = rows(wb.getWorksheet('Client Billing'), CB);
-  return rows(wb.getWorksheet('Servers'), F).map(o => {
-    if (!o.id) o.id = 'n_' + String(o.name).toLowerCase().replace(/[^a-z0-9]/g, '');
-    o.id = String(o.id);
-    NUM.forEach(k => o[k] = Number(o[k]) || 0);
-    LST.forEach(k => o[k] = String(o[k]).split(/[;,]/).map(x => x.trim()).filter(Boolean));
-    ['created','osEol','removal'].forEach(k => o[k] = String(o[k]));
-    o.upgrades = ups.filter(u => String(u.sid) === o.id).map(({ sid, sname, ...u }) => u);
-    o.clientApps = cas.filter(c => String(c.sid) === o.id).map(({ sid, sname, ...c }) => c);
-    o.history = hs.filter(h => String(h.sid) === o.id).map(({ sid, sname, ...h }) => ({ ...h, date: String(h.date), clients: +h.clients || 0, cpu: +h.cpu || 0, ram: +h.ram || 0, disk: +h.disk || 0, capCpu: +h.capCpu || 0, capRam: +h.capRam || 0, capDisk: +h.capDisk || 0 }));
-    o.backupPaths = bp.filter(b => String(b.sid) === o.id).map(({ sid, sname, ...b }) => b);
-    o.clientLog = cb.filter(c => String(c.sid) === o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: String(c.billing) === 'Yes' ? 'Yes' : 'No', billedFrom: String(c.billedFrom), billedTo: String(c.billedTo) }));
-    o.containers = ct.filter(c => String(c.sid) === o.id).map(c => ({ name: String(c.name), image: String(c.image), ports: String(c.ports), clients: String(c.clients).split(/[;,]/).map(x => x.trim()).filter(Boolean) }));
-    return o;
-  });
+  return assemble(Object.fromEntries(Object.entries(SHEETS).map(([key, [name, cols]]) => [key, rows(wb.getWorksheet(name), cols)])));
+}
+const read = () => SQL ? SQL.read() : readExcel();
+
+function workbook(list) {
+  const wb = new ExcelJS.Workbook(), all = list.map(flatten);
+  for (const [key, [name, cols]] of Object.entries(SHEETS)) {
+    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
+    ws.columns = cols.map(([key, header, width]) => ({ header, key, width }));
+    ws.addRows(all.flatMap(t => t[key]));
+    const h = ws.getRow(1);
+    h.font = { name: 'Arial', bold: true, color: { argb: 'FFFFFFFF' } };
+    h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14233A' } };
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+  }
+  return wb;
 }
 
 async function write(list) {
@@ -56,25 +52,8 @@ async function write(list) {
     const b = path.join(DIR, 'backups', 'servers-' + new Date().toISOString().slice(0, 10) + '.xlsx');
     if (!fs.existsSync(b)) fs.copyFileSync(FILE, b);
   }
-  const wb = new ExcelJS.Workbook();
-  const sheet = (name, cols, rows) => {
-    const ws = wb.addWorksheet(name, { views: [{ state: 'frozen', ySplit: 1 }] });
-    ws.columns = cols.map(([key, header, width]) => ({ header, key, width }));
-    ws.addRows(rows);
-    const h = ws.getRow(1);
-    h.font = { name: 'Arial', bold: true, color: { argb: 'FFFFFFFF' } };
-    h.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF14233A' } };
-    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
-  };
-  sheet('Servers', F, list.map(s => { const o = { ...s }; LST.forEach(k => o[k] = (s[k] || []).join('; ')); return o; }));
-  sheet('Upgrades', U, list.flatMap(s => (s.upgrades || []).map(u => ({ sid: s.id, sname: s.name, ...u }))));
-  sheet('Client Apps', CA, list.flatMap(s => (s.clientApps || []).map(a => ({ sid: s.id, sname: s.name, ...a }))));
-  sheet('Capacity History', HS, list.flatMap(s => (s.history || []).map(h => ({ sid: s.id, sname: s.name, ...h }))));
-  sheet('Backup Paths', BP, list.flatMap(s => (s.backupPaths || []).map(b => ({ sid: s.id, sname: s.name, ...b }))));
-  sheet('Client Billing', CB, list.flatMap(s => (s.clientLog || []).map(c => ({ sid: s.id, sname: s.name, ...c }))));
-  sheet('Containers', CT, list.flatMap(s => (s.containers || []).map(c => ({ sid: s.id, sname: s.name, ...c, clients: (c.clients || []).join('; ') }))));
   const tmp = FILE + '.tmp';
-  await wb.xlsx.writeFile(tmp); fs.renameSync(tmp, FILE); // atomic replace
+  await workbook(list).xlsx.writeFile(tmp); fs.renameSync(tmp, FILE); // atomic replace
 }
 
 let queue = Promise.resolve(); // serialise all file access
@@ -141,7 +120,7 @@ app.post('/api/login', (req, res) => {
   audit(u.username, 'login', { ip: req.ip }); res.json({ ok: 1 });
 });
 app.post('/api/logout', (req, res) => { const t = cookie(req, 'sid'); if (t) sessions.delete(t); res.set('Set-Cookie', 'sid=; Max-Age=0; Path=/'); res.json({ ok: 1 }); });
-app.get('/api/me', need(), (req, res) => { const { username, name, role, mustChange } = req.user; res.json({ username, name, role, mustChange }); });
+app.get('/api/me', need(), (req, res) => { const { username, name, role, mustChange } = req.user; res.json({ username, name, role, mustChange, storage: SQL ? 'mssql' : 'excel', readOnly: !!SQL?.readOnly }); });
 app.post('/api/password', need(), (req, res) => {
   const { oldPassword = '', newPassword = '' } = req.body || {}, u = users.find(x => x.username === req.user.username);
   if (!checkPw(String(oldPassword), u)) return res.status(400).json({ error: 'Current password is wrong.' });
@@ -184,24 +163,28 @@ app.get('/api/audit', need('admin'), (req, res) => {
   res.json(t.trim().split('\n').filter(Boolean).slice(-300).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
 });
 
-// ---------- server data (Excel) ----------
-const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { console.error(e); res.status(500).json({ error: 'Server error' }); });
+// ---------- server data ----------
+const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof mssql.StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Server error' }); });
 const short = v => { const s = typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); return s.length > 80 ? s.slice(0, 77) + '...' : s; };
 app.get('/api/servers', need(), h(async (req, res) => res.json(await read())));
+const changes = (o, s) => Object.keys({ ...o, ...s }).filter(k => k !== 'id' && JSON.stringify(o[k] ?? '') !== JSON.stringify(s[k] ?? '')).slice(0, 12).map(k => ({ field: k, from: short(o[k]), to: short(s[k]) }));
 app.put('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
-  const l = await read(), s = { ...req.body, id: req.params.id }, i = l.findIndex(x => x.id === s.id);
-  if (i < 0) { l.push(s); audit(req.user.username, 'server-added', { server: s.name }); }
-  else {
-    const o = l[i], ch = Object.keys({ ...o, ...s }).filter(k => k !== 'id' && JSON.stringify(o[k] ?? '') !== JSON.stringify(s[k] ?? '')).slice(0, 12).map(k => ({ field: k, from: short(o[k]), to: short(s[k]) }));
-    l[i] = s; if (ch.length) audit(req.user.username, 'server-updated', { server: s.name, changes: ch });
-  }
+  const { _was, ...body } = req.body || {}, s = { ...body, id: req.params.id }; // _was: the server as the browser last loaded it (SQL Server only)
+  const log = (o, n) => { if (!o) return audit(req.user.username, 'server-added', { server: n.name }); const ch = changes(o, n); if (ch.length) audit(req.user.username, 'server-updated', { server: n.name, changes: ch }); };
+  if (SQL) { const { before, after } = await SQL.save(s.id, s, _was); log(before, after); return res.json({ ok: 1 }); }
+  const l = await read(), i = l.findIndex(x => x.id === s.id);
+  log(l[i], s); if (i < 0) l.push(s); else l[i] = s;
   await write(l); res.json({ ok: 1 });
 }));
 app.delete('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
-  const l = await read(), g = l.find(x => x.id === req.params.id);
-  await write(l.filter(x => x.id !== req.params.id)); if (g) audit(req.user.username, 'server-deleted', { server: g.name }); res.json({ ok: 1 });
+  let g; if (SQL) g = await SQL.remove(req.params.id);
+  else { const l = await read(); g = l.find(x => x.id === req.params.id); await write(l.filter(x => x.id !== req.params.id)); }
+  if (g) audit(req.user.username, 'server-deleted', { server: g.name }); res.json({ ok: 1 });
 }));
-app.get('/api/export.xlsx', need(), h(async (req, res) => { if (!fs.existsSync(FILE)) await write([]); audit(req.user.username, 'excel-downloaded'); res.download(FILE, 'servers.xlsx'); }));
+app.get('/api/export.xlsx', need(), h(async (req, res) => { audit(req.user.username, 'excel-downloaded');
+  if (SQL) { const wb = workbook(await read()); res.attachment('servers.xlsx'); return res.send(Buffer.from(await wb.xlsx.writeBuffer())); }
+  if (!fs.existsSync(FILE)) await write([]); res.download(FILE, 'servers.xlsx');
+}));
 
 // ---------- logo (anyone can see it, only admins can change it) ----------
 const LOGOF = path.join(DIR, 'logo.json');
@@ -226,7 +209,8 @@ app.use(express.static(PUB, { index: false }));
 app.use('/fonts', express.static(path.join(__dirname, 'node_modules/@fontsource')));
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules/chart.js/dist')));
 
-const srv = app.listen(PORT, () => console.log(`DevOps Server Tracker running. Open: http://localhost:${srv.address().port}\nExcel file: ${FILE}\nUsers file: ${USERS}`));
+const srv = app.listen(PORT, () => console.log(`DevOps Server Tracker running. Open: http://localhost:${srv.address().port}\n${SQL ? `SQL Server: ${SQL.where} (${SQL.readOnly ? 'read-only' : 'read and write'})` : `Excel file: ${FILE}`}\nUsers file: ${USERS}`));
+if (SQL) SQL.read().then(l => console.log(`SQL Server connected: ${l.length} servers.`), e => console.error(`SQL Server problem: ${e.message}\nRun: npm run check-mssql`));
 srv.on('error', e => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Choose another number in config.json (or set PORT), or use "auto" to pick any free port.` : e.message);
   process.exit(1);

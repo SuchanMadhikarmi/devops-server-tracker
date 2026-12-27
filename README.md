@@ -1,6 +1,6 @@
-# DevOps Server Tracker (Excel-backed, with login)
+# DevOps Server Tracker (Excel or SQL Server, with login)
 
-All server data is stored in an Excel file: `data/servers.xlsx`.
+Server data is stored in an Excel file, `data/servers.xlsx`, unless you connect it to SQL Server (see below).
 A copy is made to `data/backups/` once a day. Users are kept in `data/users.json` (passwords are hashed, never stored in plain text).
 Every login, password change, user change and server change is written to `data/audit.log` (view it in the app under "Activity log").
 
@@ -103,6 +103,21 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 
 ## Hosting providers
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
+
+## Use SQL Server instead of Excel
+The app can work directly on existing SQL Server tables that have the same layout as the Excel file: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Client Billing and Containers. Only Servers is required.
+
+1. Copy `templates/mssql.example.json` to `data/mssql.json` (or into `DATA_DIR`) and fill in the server, database, user and password. On Linux, run `chmod 600` on it. This must be a SQL Server login; signing in with your Windows account is not supported. Give it read access only to begin with.
+2. Run `npm run check-mssql`. It only reads, and lists the tables and columns it matched, what is missing, and values the app does not recognise.
+3. When that looks right, set `"enabled": true` and restart the app. To go back to Excel, set it to `false` and restart.
+4. The app starts read-only. To add, edit and delete from the app, set `"readOnly": false` and give the login permission to select, insert, update and delete. **Back up the database first.**
+
+- Names are matched without regard to capitals, spaces or underscores (`Client Apps`, `client_apps` and `ClientApps` are the same). For other names use `"tables": { "Servers": "tbl_hosts" }` and `"columns": { "Servers": { "Hostname": "FQDN" } }`, with the Excel names on the left.
+- Named instance: `"server": "HOST\\SQLEXPRESS"`. Internal server with its own certificate: `"trustServerCertificate": true`.
+- The password can come from the `MSSQL_PASSWORD` environment variable instead of the file.
+- The app never creates, changes or drops tables. A save only touches that server's rows, and is undone completely if any part fails.
+- Rows in the related tables are replaced when they are edited, so if such a table has extra columns the app does not know, that edit is refused rather than losing data.
+- Nothing is copied between Excel and SQL Server. The daily Excel backup and JSON import apply to Excel only, so back up the database yourself. Users and the activity log stay in the `data` folder.
 
 ## Billing page
 **Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status buttons, search, filters (including shared or dedicated servers), sorting and CSV export. **Ending soon** means the billing end date is within 30 days.

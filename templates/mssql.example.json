@@ -1,0 +1,14 @@
+{
+  "enabled": false,
+  "readOnly": true,
+  "server": "192.168.1.50",
+  "port": 1433,
+  "database": "ServerTracker",
+  "schema": "dbo",
+  "user": "tracker_app",
+  "password": "put-the-password-here",
+  "encrypt": true,
+  "trustServerCertificate": false,
+  "tables": {},
+  "columns": {}
+}

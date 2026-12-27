@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-DevOps Server Tracker: a server inventory web app (Express + vanilla JS) that uses an Excel file as its database. This is the active version (12262026). The older 12242026 copy two folders up is kept only for reference; do not edit it.
+DevOps Server Tracker: a server inventory web app (Express + vanilla JS) that stores its data in an Excel file or in existing SQL Server tables. This is the active version (12262026). The older 12242026 copy two folders up is kept only for reference; do not edit it.
 
 ## Commands
 
@@ -12,6 +12,7 @@ npm start                       # node server.js, http://localhost:3000
 npm run demo                    # copy 15 example servers into the data folder
 npm run template                # copy the empty template into the data folder
 npm run demo -- --force         # replace existing data (a backup is kept first)
+npm run check-mssql             # read-only check of the SQL Server settings, tables and columns
 ```
 
 There is no build step, linter or test suite. To check a change, run against a throwaway data folder so the real `data/` is never touched:
@@ -31,13 +32,19 @@ npm run demo && npm start       # the chosen port is printed at start-up
 
 UI code is copied between `public/index.html` and both HTML files, so a UI change usually has to be made in all three. The HTML files are over 1 MB with inlined minified libraries (xlsx, Chart.js): search with `grep -n ... | cut -c1-200` rather than reading them whole.
 
+**Storage**
+- `schema.js` holds the column tables and `SHEETS`, plus `assemble()` (rows to servers) and `flatten()` (server to rows). Both storage types use it.
+- `DATA_DIR/mssql.json` with `"enabled": true` switches from Excel to SQL Server (`mssql-store.js`). There is no fallback to Excel if the database is down, on purpose.
+- SQL Server tables belong to the user: never create, alter or rebuild them. `save()` compares with the current rows inside a transaction and writes only what changed for one server. The browser sends `_was` (the record as it was loaded) so edits by two people are merged or refused. Read-only is the default.
+- This code has only been tested against a stand-in for the driver, never a real SQL Server.
+
 **Excel storage (`server.js`)**
-- `DATA_DIR/servers.xlsx` has seven sheets: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Containers, Client Billing. The column tables `F`, `U`, `CA`, `HS`, `BP`, `CT`, `CB` (`[key, header, width]`) are the schema. The last six sheets are joined to servers by `Server ID` and nested on each server as `upgrades`, `clientApps`, `history`, `backupPaths`, `containers`, `clientLog`.
+- `DATA_DIR/servers.xlsx` has seven sheets: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Containers, Client Billing. The column tables `F`, `U`, `CA`, `HS`, `BP`, `CT`, `CB` in `schema.js` (`[key, header, width]`) are the schema. The last six sheets are joined to servers by `Server ID` and nested on each server as `upgrades`, `clientApps`, `history`, `backupPaths`, `containers`, `clientLog`.
 - Every request re-reads the workbook, and every write rebuilds the whole file. Anything not in the column tables is silently lost on save.
 - Columns are matched by header text, falling back to position. Renaming a header breaks existing users' files.
 - Server data routes must go through the `h()` wrapper, which serialises file access via `lock()`. `write()` makes the daily backup and replaces the file atomically.
 
-**Adding a server field** touches: `F` in `server.js` (plus `NUM` or `LST` if numeric or a list), the form, `saveForm()` and `detail()` in `public/index.html`, the same UI code plus `F` and `fromWB()`/`toWB()` in both HTML files, and `templates/servers-template.xlsx`.
+**Adding a server field** touches: `F` in `schema.js` (plus `NUM` or `LST` if numeric or a list), the form, `saveForm()` and `detail()` in `public/index.html`, the same UI code plus `F` and `fromWB()`/`toWB()` in both HTML files, and `templates/servers-template.xlsx`.
 
 **Auth (`server.js`)**
 - Users are in `DATA_DIR/users.json`, sessions are in memory (a restart signs everyone out), and actions are appended to `DATA_DIR/audit.log`.
