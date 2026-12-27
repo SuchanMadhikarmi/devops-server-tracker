@@ -5,7 +5,7 @@
 // Each suite gets its own temporary copy of the app with the demo data, so data/ is never touched. Suites run one at a time to save memory.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), ExcelJS = require('exceljs'), { SHEETS } = require('../schema');
-const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'billing-type', 'ui', 'saving', 'cost', 'paging'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
+const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'billing-type', 'ui', 'saving', 'cost', 'vat', 'paging'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
 const args = process.argv.slice(2), pick = args.filter(a => !a.startsWith('--')), want = n => !pick.length || pick.includes(n);
 const unknown = pick.filter(n => ![...SHARED, ...SQL_ONLY].includes(n)); if (unknown.length) { console.error(`Unknown: ${unknown}. Suites: ${[...SHARED, ...SQL_ONLY].join(', ')}`); process.exit(1); }
 const jobs = [];
@@ -52,7 +52,7 @@ async function run(name, mode, tmp, chrome) {
     if (!url) return { pass: 0, bad: ['the app did not start: ' + log.slice(0, 400)] };
     const code = await new Promise(done => { const p = spawn(process.execPath, [path.join(__dirname, name + '.js'), url, chrome, T], { cwd: T, env, timeout: 60000 }); p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d); p.on('close', done); });
     const L = out.split('\n'), pass = L.filter(l => l.startsWith('PASS')).length, bad = L.filter(l => l.startsWith('FAIL'));
-    if (code !== 0 && !bad.length || !pass) bad.push(`stopped early (exit ${code}): ${L.filter(l => l && !l.startsWith('PASS')).join(' ').slice(0, 400)}`);
+    if (code !== 0 && (!bad.length || /^Error /m.test(out)) || !pass) bad.push(`stopped early (exit ${code}): ${L.filter(l => l && !l.startsWith('PASS')).join(' ').slice(0, 400)}`);
     return { pass, bad };
   } finally { srv.kill(); }
 }

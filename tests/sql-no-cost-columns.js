@@ -8,5 +8,6 @@ const edit=async id=>{await p.evaluate(id=>form(id),id);await p.waitForSelector(
 const all=await stored(),a=all[0];ok(all.length===15&&all.every(s=>s.costType===''&&s.cost===0),'reads tables without cost columns');
 let r=await put({...a,owner:'New'},a);ok(r.status()===200,'other edits still save');const c=(await stored())[0];r=await put({...c,costType:'Billed',cost:10,currency:'NPR',costCycle:'Monthly'},c);ok(r.status()===400&&/no "Cost Type" column/.test((await r.json()).error),'price refused: '+await r.text());
 const f=(await stored()).find(s=>s.clients.length);r=await put({...f,clientLog:[{client:f.clients[0],added:'',removed:'',billing:'Free of cost',billedFrom:'',billedTo:''}]},f);ok(r.status()===200&&(await stored()).find(s=>s.id===f.id).clientLog[0].billing==='Free of cost','client billing status needs no new column');
+const g=(await stored()).find(s=>s.id===f.id);r=await put({...g,clientLog:g.clientLog.map(e=>({...e,vat:'601234567'}))},g);ok(r.status()===400&&/no "VAT\/PAN Number" column/.test((await r.json()).error)&&(await stored()).find(s=>s.id===f.id).clientLog.length===g.clientLog.length,'VAT/PAN refused with the reason, records kept');
 ok(!errs.length,'no JavaScript errors '+errs);
 }finally{await b.close()}})().catch(e=>{console.error('Error '+e.message.slice(0,500));process.exit(1)});

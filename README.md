@@ -96,15 +96,16 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 - Excel sheet **Containers**: Server ID, Server Name, Container, Image / Service, Ports, Clients.
 
 ## Server cost
-In the add/edit form, **Server cost** is **Not set**, **Free of cost** or **Billed**. Billed asks for a price, a currency and how it is charged (monthly, yearly or one time). The cost is shown in the server details, in the CSV and Excel exports, and as an optional **Cost** column in Inventory (View menu).
+In the add/edit form, **Server cost** is **Not set**, **Free of cost**, **Billed** or your own wording with **+ Add your own**. Billed asks for a price, a currency and how it is charged (monthly, yearly or one time); with your own wording the price is optional. Typing only a number as your own cost makes it the price. The cost is shown in the server details, in the CSV and Excel exports, and as an optional **Cost** column in Inventory (View menu).
 
 Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing Cycle. Existing Excel files get them at the next save.
 
 ## Clients on a server: dates and billing
 - In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
 - Each client has **Added on**, **Removed on**, **Billing** (**Billed**, **Not billed**, **Free of cost**, or your own wording with **+ Add your own**), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
+- **VAT/PAN number** is typed under the client's name in the form, or in its column on the Billing page (press Enter to save, Escape to cancel). It belongs to the client, so a change is saved on every server that client is on. Any text up to 40 characters is accepted; the number is not checked.
 - Clients that were there before this feature have empty dates until you fill them in.
-- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To, VAT/PAN Number.
 
 ## Hosting providers
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
@@ -120,13 +121,13 @@ The app can work directly on existing SQL Server tables that have the same layou
 - Names are matched without regard to capitals, spaces or underscores (`Client Apps`, `client_apps` and `ClientApps` are the same). For other names use `"tables": { "Servers": "tbl_hosts" }` and `"columns": { "Servers": { "Hostname": "FQDN" } }`, with the Excel names on the left.
 - Named instance: `"server": "HOST\\SQLEXPRESS"`. Internal server with its own certificate: `"trustServerCertificate": true`.
 - The password can come from the `MSSQL_PASSWORD` environment variable instead of the file.
-- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
+- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. The Client Billing table needs a VAT/PAN Number column (text) in the same way. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
 - The app never creates, changes or drops tables. A save only touches that server's rows, and is undone completely if any part fails.
 - Rows in the related tables are replaced when they are edited, so if such a table has extra columns the app does not know, that edit is refused rather than losing data.
 - Nothing is copied between Excel and SQL Server. The daily Excel backup and JSON import apply to Excel only, so back up the database yourself. Users and the activity log stay in the `data` folder.
 
 ## Billing page
-**Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status buttons, search, filters (including shared or dedicated servers), sorting and CSV export. **Ending soon** means the billing end date is within 30 days.
+**Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status buttons, search, filters (including shared or dedicated servers), sorting and CSV export. VAT/PAN numbers can be searched, and edited in the table for clients in a server's client list. **Ending soon** means the billing end date is within 30 days.
 
 **Analytics > Billing** shows billing status, clients by server and provider, end dates by month and what has ended or ends within 30 days. It follows the Analytics filters.
 

@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v10-cost-and-paging`.
+Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v11-own-cost-and-vat`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -41,6 +41,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v8-reliable-saving` | Edits are kept and retried when saving fails; tests and this handover added |
 | `v9-clear-save-errors` | Failed saves show the real reason; warning at start-up if the data folder is not writable |
 | `v10-cost-and-paging` | Server cost, Free of cost and own billing statuses for clients, 25 rows per page |
+| `v11-own-cost-and-vat` | Own wording for server cost, VAT/PAN number per client (form and Billing page) |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -53,7 +54,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
 
 ## Open points
-1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there.
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs a VAT/PAN Number column.
 2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
 3. In Excel mode, two people editing the same server at once: the last save wins silently. SQL Server mode handles this.
 4. The forced password change at first sign-in is only enforced by the page, not by the server.
@@ -66,7 +67,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
 - Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
 - Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.
-- Everything together is 367 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
-- To publish: check that nothing private is in the changes, commit, tag as `v11-short-name`, push `main` and the tag, and add a row to the version table above.
+- Everything together is 430 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
+- To publish: check that nothing private is in the changes, commit, tag as `v12-short-name`, push `main` and the tag, and add a row to the version table above.
 - When adding a feature, add a check to the matching file in `tests/` and list any new suite in `tests/run.js`.
 - `mssql` is kept on `tedious` 19 (`overrides` in `package.json`), because version 20 needs Node 22 and the deployment guide uses Node 20.

@@ -6,7 +6,7 @@ const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client'
 const HS = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['clients','Clients',10],['cpu','Added CPU Cores',14],['ram','Added RAM GB',14],['disk','Added Storage GB',16],['capCpu','Actual CPU Cores',14],['capRam','Actual RAM GB',14],['capDisk','Actual Storage GB',16],['note','Note',30]];
 const BP = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['path','Backup Path',50],['type','Storage Type',24],['freq','Frequency',12]];
 const CT = [['sid','Server ID',10],['sname','Server Name',20],['name','Container',24],['image','Image / Service',30],['ports','Ports',26],['clients','Clients',70]];
-const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12]];
+const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12],['vat','VAT/PAN Number',16]];
 const NUM = ['cpu','ram','disk','capCpu','capRam','capDisk','clientCount','cost'], LST = ['clients'];
 const SHEETS = { // key: [sheet or table name, columns]
   servers: ['Servers', F], upgrades: ['Upgrades', U], clientApps: ['Client Apps', CA], history: ['Capacity History', HS],
@@ -17,7 +17,8 @@ const split = v => String(v).split(/[;,]/).map(x => x.trim()).filter(Boolean);
 
 // Client billing is Yes, No, "Free of cost" or the user's own wording. The page has the same rule (bNorm).
 const billing = v => { const s = String(v ?? '').trim(), k = s.toLowerCase(); return ['yes', 'billed', 'enabled', 'true'].includes(k) ? 'Yes' : !k || ['no', 'not billed', 'disabled', 'false'].includes(k) ? 'No' : ['free', 'free of cost'].includes(k) ? 'Free of cost' : s; };
-const costType = (v, price) => { const s = String(v ?? '').trim(); return /^free( of cost)?$/i.test(s) ? 'Free of cost' : /^(billed|paid|yes)$/i.test(s) || (!s && price > 0) ? 'Billed' : s; };
+// Server cost is blank, "Free of cost", Billed or the user's own wording. The page has the same rule (cNorm).
+const costType = (v, price) => { const s = String(v ?? '').trim(); return /^free( of cost)?$/i.test(s) ? 'Free of cost' : /^(billed|paid|yes)$/i.test(s) || (!s && price > 0) ? 'Billed' : /^not set$/i.test(s) ? '' : s; };
 
 // rows of every sheet or table -> list of servers with their related rows nested inside
 function assemble(t) {
@@ -35,7 +36,7 @@ function assemble(t) {
     o.clientApps = of('clientApps', o.id);
     o.history = of('history', o.id).map(h => ({ ...h, date: String(h.date), ...Object.fromEntries(HNUM.map(k => [k, +h[k] || 0])) }));
     o.backupPaths = of('backupPaths', o.id);
-    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo) }));
+    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo), vat: String(c.vat ?? '').trim() }));
     o.containers = of('containers', o.id).map(c => ({ name: String(c.name), image: String(c.image), ports: String(c.ports), clients: split(c.clients) }));
     return o;
   });
