@@ -97,9 +97,17 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 
 ## Clients on a server: dates and billing
 - In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
-- Each client has **Added on**, **Removed on**, **Billing** (enabled or disabled) and **Billed from**. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
+- Each client has **Added on**, **Removed on**, **Billing** (enabled or disabled), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
 - Clients that were there before this feature have empty dates until you fill them in.
-- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes/No), Billed From.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes/No), Billed From, Billed To.
+
+## Hosting providers
+Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
+
+## Billing page
+**Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status cards, search, filters, sorting and CSV export. **Ending soon** means the billing end date is within 30 days.
+
+**Analytics > Billing** shows billing status, clients by server and provider, end dates by month and what has ended or ends within 30 days. It follows the Analytics filters.
 
 ## Inactive servers
 Servers with status **Not working** or **Decommissioned** are listed under **Inactive servers**, not in Inventory.
