@@ -26,6 +26,8 @@ Commands here were not run on your server by the author. Try them on a test mach
    a) Start empty: do nothing.
    b) Try the demo: DATA_DIR=/var/lib/devops-tracker npm run demo      (then: sudo chown -R tracker /var/lib/devops-tracker)
    c) Your own list: fill templates/servers-template.xlsx, then copy it to /var/lib/devops-tracker/servers.xlsx
+   Always finish with: sudo chown -R tracker /var/lib/devops-tracker
+   (the app must be able to write to the whole folder, otherwise you can sign in but every save fails)
 
 5. Run as a service
    sudo cp deploy/devops-tracker.service /etc/systemd/system/

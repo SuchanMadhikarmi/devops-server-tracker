@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v8-reliable-saving`.
+Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v9-clear-save-errors`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -22,6 +22,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v6-redesign` | New design, Ctrl K menu, Shared/Dedicated filter on Billing |
 | `v7-sql-server` | SQL Server as an alternative to Excel |
 | `v8-reliable-saving` | Edits are kept and retried when saving fails; tests and this handover added |
+| `v9-clear-save-errors` | Failed saves show the real reason; warning at start-up if the data folder is not writable |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -41,7 +42,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 6. `npm audit` reports 3 problems in `exceljs` and packages it uses. The automatic fix would install a much older `exceljs`, so it was not applied.
 
 ## Working on it
-- If someone reports that saving fails, look in the app log for "save not accepted" or an error. If there is neither, the request never reached the app: check that it is running and on which address the page is open.
+- If someone reports that saving fails, look in the app log for "save not accepted" or an error. If there is neither, the request never reached this copy of the app: check that it is running and on which address the page is open. Signing in works but every save fails: the account running the app cannot write to the data folder (`EACCES` in the log).
 - `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
 - Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
 - Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.

@@ -474,7 +474,7 @@ async function api(m,id,body,done){sent[id]=1;let r,j={};try{r=await fetch("/api
 delete sent[id];
 if(r.status===401){toLogin();return}
 if(r.ok){done();if(unsaved())save();else{clearTimeout(retryT);say("Saved to "+SRC()+" at "+new Date().toLocaleTimeString())}return}
-if(r.status>=500){later(r.status===503&&j.error?j.error:SRC()==="Excel"?"the Excel file could not be written. Close it if it is open in Excel.":"the app reported a problem.");return}
+if(r.status>=500){later(j.error&&j.error!=="Server error"?j.error:"the app reported a problem. The reason is in its log.");return}
 say("\u26a0 Change not saved: "+(r.status===403&&SRC()==="Excel"&&!j.error?.startsWith("Blocked")?"your account is view-only.":j.error||"the app refused it (code "+r.status+")."));pull(true)}
 function save(){S.forEach(s=>{const j=JSON.stringify(s),was=synced[s.id];if(was!==j&&!sent[s.id])api("PUT",s.id,was&&ME?.storage==="mssql"?{...s,_was:JSON.parse(was)}:s,()=>{synced[s.id]=j})});Object.keys(synced).forEach(id=>{if(!sent[id]&&!S.some(s=>s.id===id))api("DELETE",id,null,()=>{delete synced[id]})})}
 async function pull(drop){if(!drop&&unsaved()){save();return}

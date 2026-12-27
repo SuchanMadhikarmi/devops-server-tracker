@@ -164,7 +164,9 @@ app.get('/api/audit', need('admin'), (req, res) => {
 });
 
 // ---------- server data ----------
-const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof mssql.StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: 'Server error' }); });
+const fileProblem = e => ['EACCES', 'EPERM', 'EROFS'].includes(e.code) ? `The app is not allowed to use ${e.dest || e.path || DIR}. ${process.platform === 'win32' ? 'Close it if it is open in Excel, and check' : 'Check'} that the account running the app can write to the folder ${DIR}.`
+  : e.code === 'EBUSY' ? 'The Excel file is in use. Close it if it is open in Excel.' : e.code === 'ENOSPC' ? 'The disk is full.' : '';
+const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof mssql.StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: fileProblem(e) || 'Server error' }); });
 app.use('/api/servers', (req, res, next) => { // so a refused or failed save can be traced in the app log
   if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode >= 400) console.error(new Date().toISOString(), 'save not accepted:', req.method, req.originalUrl, res.statusCode); });
   next();
@@ -214,6 +216,10 @@ app.use('/fonts', express.static(path.join(__dirname, 'node_modules/@fontsource'
 app.use('/vendor', express.static(path.join(__dirname, 'node_modules/chart.js/dist')));
 
 const srv = app.listen(PORT, () => console.log(`DevOps Server Tracker running. Open: http://localhost:${srv.address().port}\n${SQL ? `SQL Server: ${SQL.where} (${SQL.readOnly ? 'read-only' : 'read and write'})` : `Excel file: ${FILE}`}\nUsers file: ${USERS}`));
+for (const d of SQL ? [DIR] : [DIR, path.join(DIR, 'backups')]) if (fs.existsSync(d)) try { fs.accessSync(d, fs.constants.R_OK | fs.constants.W_OK | fs.constants.X_OK); } catch {
+  const who = require('os').userInfo().username;
+  console.error(`\nWARNING: changes cannot be saved. The account "${who}" is not allowed to write to ${d}.${process.platform === 'win32' ? '' : `\nFix it with: sudo chown -R ${who} "${DIR}"`}\n`); break;
+}
 if (SQL) SQL.read().then(l => console.log(`SQL Server connected: ${l.length} servers.`), e => console.error(`SQL Server problem: ${e.message}\nRun: npm run check-mssql`));
 srv.on('error', e => {
   console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is already in use. Choose another number in config.json (or set PORT), or use "auto" to pick any free port.` : e.message);
