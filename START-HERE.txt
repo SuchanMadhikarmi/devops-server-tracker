@@ -1,0 +1,22 @@
+DEVOPS SERVER TRACKER - HOW TO OPEN IT AND WHERE THE LOGIN IS
+======================================================
+
+The login page only appears when the app runs as a server (this folder).
+Opening index.html or demo.html directly has NO login, by design: a plain HTML file cannot protect data.
+
+1. Install Node.js (version 18 or newer) from https://nodejs.org
+2. Start the app:
+     Windows: double-click  start.bat
+     Linux / Mac: run  ./start.sh
+3. Look at the black window. The first time it prints:
+     FIRST RUN: sign in as  admin  with password  xxxxxxxxxxxx
+4. Open the address printed in the window (default http://localhost:3000, or http://SERVER-IP:3000 from another computer).
+   To use a different port, edit config.json (for example "port": 8080), or write "port": "auto" to let the computer pick any free port.
+   You are sent to the SIGN IN page automatically.
+5. Sign in as admin with that password. You will be asked to choose a new one.
+6. Add your team: left menu > Manage users > Add a user.
+   Roles: admin (everything), editor (change servers), viewer (read only).
+7. Left menu also has: Change password, Activity log, Sign out.
+
+Data is stored in the "data" folder: servers.xlsx (your inventory), users.json (accounts), audit.log (activity).
+See README.md for HTTPS and other settings.

@@ -1,0 +1,5 @@
+node_modules/
+# accounts, password hashes, server inventory and activity log
+data/
+*.log
+*.tmp

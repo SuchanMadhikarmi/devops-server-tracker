@@ -1,0 +1,16 @@
+# Copy to /etc/systemd/system/devops-tracker.service
+# Then: sudo systemctl daemon-reload && sudo systemctl enable --now devops-tracker
+[Unit]
+Description=DevOps Server Tracker
+After=network.target
+
+[Service]
+WorkingDirectory=/opt/devops-server-tracker
+ExecStart=/usr/bin/node server.js
+# Change PORT if you like (a number, or auto). Add COOKIE_SECURE=1 once HTTPS works.
+Environment=PORT=3000 DATA_DIR=/var/lib/devops-tracker TRUST_PROXY=1
+Restart=always
+User=tracker
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,518 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>DevOps Server Tracker</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f9;--panel:#fff;--ink:#1b2430;--mute:#667487;--line:#e2e7ee;--acc:#2563eb;--accbg:#e8f0fe;--ok:#15803d;--warn:#b45309;--bad:#b91c1c;--okbg:#e4f5ea;--warnbg:#fdf1dc;--badbg:#fce8e6;--sh:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.08);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e141b;--panel:#16202b;--ink:#e5eaf0;--mute:#8b9aab;--line:#263341;--acc:#5b9bff;--accbg:#18304f;--ok:#4cc38a;--warn:#e5a23f;--bad:#f07b70;--okbg:#14332a;--warnbg:#38290f;--badbg:#3a1c19;--sh:none;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e141b;--panel:#16202b;--ink:#e5eaf0;--mute:#8b9aab;--line:#263341;--acc:#5b9bff;--accbg:#18304f;--ok:#4cc38a;--warn:#e5a23f;--bad:#f07b70;--okbg:#14332a;--warnbg:#38290f;--badbg:#3a1c19;--sh:none;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}
+.side{grid-column:1;grid-row:1;background:#0f1b2d;color:#cbd5e1;padding:18px 14px;position:sticky;top:0;height:100vh;overflow:auto;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}.logo{width:36px;height:36px;border-radius:9px;background:#2563eb;display:grid;place-items:center;color:#fff;font-weight:700;font-size:16px}
+.brand b{display:block;color:#fff;font-size:14px;line-height:1.25}.brand small{color:#8fa0b8;font-size:12px}
+.side button{width:100%;text-align:left;background:transparent;border:0;color:#cbd5e1;padding:8px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.side button:hover{background:#1a2a42;color:#fff}
+.tabs{display:flex;flex-direction:column;gap:2px}.tabs button.on{background:#1f3a66;color:#fff;font-weight:600}
+.side h4{margin:16px 10px 4px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#7385a0;font-weight:600}
+.side .pri{background:#2563eb;color:#fff;text-align:center;font-weight:600;margin:6px 0 2px;padding:10px}.side .pri:hover{background:#1d4fd0}
+.mode{margin-top:auto;font-size:12px;color:#8fa0b8;padding:12px 10px 0;border-top:1px solid #1d2c44}
+main{grid-column:2;grid-row:1;padding:26px 30px 60px;min-width:0}
+.ph h2{margin:0;font-size:22px;font-weight:650;letter-spacing:-.01em}.ph p{margin:2px 0 18px;color:var(--mute)}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button{border:1px solid var(--line);background:var(--panel);padding:7px 13px;border-radius:6px;cursor:pointer}
+button:hover{border-color:var(--acc)}button.pri{background:#2563eb;color:#fff;border-color:#2563eb}button.dng{color:var(--bad)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,select,textarea{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:2px solid var(--accbg)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--sh)}
+.stat b{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em}.stat span{color:var(--mute);font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.ov,.cg{display:grid;gap:12px;margin-bottom:16px}.ov{grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}.cg{grid-template-columns:repeat(auto-fit,minmax(360px,1fr))}
+.pn{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;box-shadow:var(--sh)}.pn h3{margin:0 0 10px;font-size:13px;font-weight:600}.pn small{color:var(--mute)}
+.cw{position:relative;height:290px}
+.br{display:grid;grid-template-columns:110px 1fr 26px;gap:8px;align-items:center;margin:6px 0;font-size:12px}.br span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br i{height:8px;border-radius:4px;background:linear-gradient(90deg,var(--acc) var(--w),var(--line) var(--w))}.br b{text-align:right}
+.alerts{margin-bottom:16px;display:grid;gap:6px}
+.al{padding:9px 14px;border-radius:8px;background:var(--warnbg);color:var(--warn);cursor:pointer;border:1px solid transparent}.al.bad{background:var(--badbg);color:var(--bad)}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters>*{width:auto;min-width:140px}.filters input{flex:1;min-width:220px}
+.tw{overflow-x:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh)}
+table{border-collapse:collapse;width:100%;min-width:900px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:var(--mute);cursor:pointer;white-space:nowrap;user-select:none;background:var(--bg)}
+tr:last-child td{border-bottom:0}tr.r{cursor:pointer}tr.r:hover td{background:var(--accbg)}
+td small{color:var(--mute);display:block}
+.chip{display:inline-block;padding:1px 9px;border-radius:10px;font-size:12px;font-weight:500;background:var(--accbg);color:var(--acc);margin:1px 3px 1px 0}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.bad{background:var(--badbg);color:var(--bad)}
+.empty{padding:48px;text-align:center;color:var(--mute)}
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink);padding:0;width:min(780px,94vw);max-height:92vh;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+dialog::backdrop{background:rgba(10,15,20,.55)}
+.dh{display:flex;justify-content:space-between;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+.dh h2{margin:0;font-size:16px}.db{padding:18px 20px}.df{padding:12px 20px;border-top:1px solid var(--line);display:flex;gap:8px;justify-content:flex-end;position:sticky;bottom:0;background:var(--panel)}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+label{display:block;font-size:12px;color:var(--mute);margin-bottom:3px;font-weight:500}.full{grid-column:1/-1}
+fieldset{border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:14px}legend{padding:0 6px;font-weight:600;font-size:13px}
+.ck{display:flex;flex-wrap:wrap;gap:6px}.ck label{display:flex;gap:5px;align-items:center;color:var(--ink);font-size:13px;margin:0;padding:4px 10px;border:1px solid var(--line);border-radius:14px;cursor:pointer}.ck input{width:auto}
+.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;margin:0}.kv dt{color:var(--mute)}.kv dd{margin:0}
+.tl{border-left:2px solid var(--acc);margin:8px 0 0 6px;padding-left:14px}.tl div{margin-bottom:10px}.tl small{color:var(--mute)}
+h3{font-size:14px;margin:18px 0 6px}
+.logo{position:relative;overflow:hidden}.logo img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#fff;padding:2px;border-radius:inherit;display:none}.logo img[src]{display:block}
+.ctbox{max-height:360px;overflow:auto;border:1px solid var(--line);border-radius:8px;padding:0 10px}.ctbox:empty{display:none}
+details.fsd{border:1px solid var(--line);border-radius:10px;margin:14px 0 0;padding:12px 14px}details.fsd>summary{cursor:pointer;font-weight:600;font-size:13px}
+
+small.cap.over{color:var(--bad);font-weight:600}small.cap.hi{color:var(--warn);font-weight:600}.chip{white-space:nowrap}
+[hidden]{display:none!important}
+.ph p{display:none}.ph h2{margin:0 0 12px;font-size:20px}
+body{grid-template-columns:224px minmax(0,1fr)}main{padding:20px 22px 40px}
+.band{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;margin-bottom:14px;align-items:stretch}
+.kpis{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;align-content:start;margin:0}
+.kpis .stat{padding:10px 12px;border-radius:10px}.kpis .stat b{font-size:20px;line-height:1.25}.kpis .stat span{font-size:10.5px;letter-spacing:.05em}
+.alertcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh);display:flex;flex-direction:column;min-height:140px;max-height:220px;overflow:hidden}
+.ac-h{display:flex;align-items:center;justify-content:space-between;padding:9px 14px;border-bottom:1px solid var(--line);font-size:13px}
+.alertcard .alerts{overflow:auto;margin:0;padding:8px;display:grid;gap:6px;align-content:start;flex:1;max-height:none}
+.alertcard .alerts:empty::before{content:"No alerts. Everything looks fine.";color:var(--mute);padding:6px;font-size:13px}
+.al{padding:6px 10px;font-size:12.5px;line-height:1.35;border-radius:8px}
+.ovwrap{margin-bottom:14px}.ovwrap summary{cursor:pointer;color:var(--mute);font-size:13px;padding:2px 0 8px;list-style:none}.ovwrap summary::-webkit-details-marker{display:none}.ovwrap summary::before{content:"\25b8  "}.ovwrap[open] summary::before{content:"\25be  "}.ovwrap .ov{margin-bottom:0}
+.tcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--sh)}
+.toolbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:12px 14px;border-bottom:1px solid var(--line)}
+.toolbar .filters{margin:0;flex:1;min-width:300px}.tools{display:flex;gap:8px;align-items:center}.tools .mute{color:var(--mute);font-size:13px;margin-right:4px}
+.tools button{padding:5px 13px;border-radius:16px}
+.tcard .tw.tmain{border:0;box-shadow:none;border-radius:0 0 12px 12px;background:transparent;overflow:visible!important;max-height:none!important;min-height:0}
+.tmain table{min-width:0;width:100%;font-size:13px}
+.tmain th,.tmain td{padding:7px 11px;white-space:nowrap;vertical-align:middle}
+.tmain.comfy th,.tmain.comfy td{padding:13px 14px}
+.tmain td small{font-size:11.5px;line-height:1.3;margin-top:1px}
+.tmain thead th{position:sticky;top:0;z-index:3;background:var(--panel);box-shadow:0 1px 0 var(--line)}
+.tmain td.c-st{white-space:normal;min-width:120px;max-width:190px}
+.clip{display:block;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.c-apps small{max-width:220px;overflow:hidden;text-overflow:ellipsis}
+.colmenu{position:relative}.colmenu summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--panel);padding:5px 13px;border-radius:16px}.colmenu summary::-webkit-details-marker{display:none}.colmenu[open] summary{border-color:var(--acc)}
+.colmenu .menu{position:absolute;z-index:30;top:34px;right:0;min-width:190px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.colmenu .menu label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13px;margin:0;padding:3px 2px;cursor:pointer}.colmenu .menu input{width:auto}
+@media (max-width:1180px){.band{grid-template-columns:1fr}.alertcard{max-height:180px}}
+@media (max-width:1339px){.tmain th,.tmain td{padding:7px 9px}.clip{max-width:170px}}
+.tmain table{table-layout:fixed;width:100%;min-width:0}
+.tmain th,.tmain td{overflow:hidden;text-overflow:ellipsis;padding:5px 9px}
+.tmain td b,.tmain td small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tmain td.c-st{min-width:0;max-width:none;white-space:normal}.tmain td.c-st small{white-space:normal}
+.clip,.c-apps small{max-width:100%}
+.tcard{overflow-x:clip}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px}
+.kpis .stat{padding:8px 11px}.kpis .stat b{font-size:18px;white-space:nowrap}.kpis .stat span{font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.alertcard{min-height:0;max-height:200px}.ac-h{padding:8px 14px}
+.band{gap:12px;margin-bottom:12px}.ph h2{margin-bottom:8px}.ovwrap{margin-bottom:10px}.ovwrap summary{padding-bottom:6px}
+.subtabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:12px;flex-wrap:wrap}.subtabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:9px 14px;font-weight:500;color:var(--mute)}.subtabs button.on{color:var(--acc);border-bottom-color:var(--acc)}
+.fbar{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px;position:sticky;top:0;z-index:20;box-shadow:var(--sh)}
+.fmenus{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.fdd{position:relative}.fdd summary{list-style:none;cursor:pointer;border:1px solid var(--line);background:var(--bg);padding:4px 11px;border-radius:8px;font-size:13px}.fdd summary::-webkit-details-marker{display:none}.fdd[open] summary{border-color:var(--acc)}.fdd .fc{color:var(--acc);font-weight:600}
+.fdd .menu{position:absolute;z-index:40;top:32px;left:0;min-width:210px;max-height:320px;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;box-shadow:0 10px 30px rgba(0,0,0,.25)}.fdd .menu label{display:flex;gap:8px;align-items:center;color:var(--ink);font-size:13px;margin:0;padding:3px 2px;cursor:pointer;white-space:nowrap}.fdd .menu input{width:auto}
+.fmisc{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:6px;font-size:13px}.fmisc>input{width:170px;padding:4px 9px}.fmisc input[type=date]{width:auto;padding:3px 8px}.fmisc label{display:flex;gap:6px;align-items:center;margin:0;color:var(--ink);font-size:13px}.fmisc .chk input{width:auto}
+.fchips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.fchip{background:var(--accbg);color:var(--acc);border-radius:12px;padding:2px 10px;font-size:12.5px;cursor:pointer}
+.factions{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}.factions .mute{margin-right:auto;color:var(--mute);font-size:13px}.factions button{padding:4px 12px;border-radius:16px}
+.kpiA{grid-template-columns:repeat(5,1fr);margin-bottom:12px}@media (min-width:1700px){.kpiA{grid-template-columns:repeat(10,1fr)}}@media (max-width:1000px){.kpiA{grid-template-columns:repeat(2,1fr)}}.kpiA .stat span{white-space:normal}.stat.click{cursor:pointer}.stat.click:hover{border-color:var(--acc)}.stat.warn b{color:var(--warn)}.stat.bad b{color:var(--bad)}
+.pane .cg{grid-template-columns:repeat(auto-fit,minmax(430px,1fr))}.pn .ph2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.pn .ph2 h3{margin:0}.pn .ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;color:var(--mute)}.pn .ctl select,.pn .ctl input[type=text],.pn .ctl input:not([type]){width:auto;padding:3px 8px;font-size:12.5px}.pn .png{padding:2px 8px;font-size:12px}.pn .hint{color:var(--mute);font-size:12px;margin-top:6px}
+.tbox{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}.tbox table{min-width:0;width:100%;font-size:13px}.tbox th{position:sticky;top:0;background:var(--panel);z-index:1}.tbox tr.r{cursor:pointer}.tbox tr.r:hover td{background:var(--accbg)}.tbox td,.tbox th{padding:6px 10px}
+.pbar{height:6px;border-radius:3px;background:var(--line);min-width:70px;overflow:hidden;margin-top:3px}.pbar i{display:block;height:100%;background:var(--acc)}.pbar i.w{background:var(--warn)}.pbar i.d{background:var(--bad)}
+.invbanner{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;background:var(--accbg);color:var(--ink);border-bottom:1px solid var(--line);font-size:13px;border-radius:12px 12px 0 0}
+.pager{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 14px;border-top:1px solid var(--line);font-size:13px;flex-wrap:wrap}.pager select{width:auto;padding:3px 8px}.pager button{padding:3px 12px}.pager .mute{color:var(--mute)}
+@media print{.side,.subtabs,.fmenus,.fmisc,.factions button,.tabs,.png{display:none!important}body{display:block}main{padding:0!important}.fbar{position:static;box-shadow:none}.tbox{max-height:none}}
+@media (max-width:860px){.tmain{overflow-x:auto!important}.tmain table{table-layout:auto;min-width:720px}.tmain td,.tmain th{white-space:nowrap}.tmain thead th{position:static}}
+.me{padding:4px 10px;color:#e2e8f0;font-size:13px;line-height:1.3}.me small{color:#8fa0b8}
+body[data-role=viewer] #add,body[data-role=viewer] #imp,body[data-role=viewer] [data-edit],body[data-role=viewer] [data-clone],body[data-role=viewer] [data-del]{display:none!important}a{color:var(--acc)}
+@media (max-width:860px){body{grid-template-columns:1fr}.side{position:static;height:auto;grid-column:1}main{grid-column:1;grid-row:auto;padding:16px}.mode{margin-top:8px}}
+</style>
+</head>
+<body>
+<aside class="side"><div class="brand"><div class="logo"><span>D</span><img class="lgi" id="lg" alt="" src="/logo" onerror="this.removeAttribute('src')"></div><div><b>DevOps Server Tracker</b><small>Infrastructure inventory</small></div></div><button class="pri" id="add">+ Add server</button><h4>Views</h4><nav class="tabs"><button class="on" data-tab="inv">Inventory</button><button data-tab="ana">Analytics</button></nav><h4>Data</h4><button id="imp">Import JSON</button><button id="expx">Download Excel file</button><button id="expc">Export CSV</button><button id="expj">Export JSON</button><h4>Display</h4><button id="theme">Switch light / dark</button><button id="logoBtn" hidden>Change logo</button><button id="logoReset" hidden>Reset logo</button><input type="file" id="logoFile" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden><h4>Account</h4><div class="me" id="me"></div><button id="pw">Change password</button><button id="usersBtn" hidden>Manage users</button><button id="auditBtn" hidden>Activity log</button><button id="out">Sign out</button><div class="mode" id="mode"></div></aside>
+<main id="invMain"><div class="ph"><h2>Server inventory</h2><p>Hardware, OS, hosting, clients and upgrade history for every server.</p></div>
+<div class="band"><div class="kpis" id="stats"></div><section class="alertcard"><div class="ac-h"><b>Alerts</b><span id="alCount"></span></div><div class="alerts" id="alerts"></div></section></div>
+<details class="ovwrap" id="ovWrap"><summary>Fleet overview</summary><div class="ov" id="ov"></div></details>
+<section class="tcard"><div class="invbanner" id="invBanner" hidden></div><div class="toolbar"><div class="filters"><input id="q" placeholder="Search name, IP, client, app, OS…" aria-label="Search">
+<select id="fType"><option value="">All types</option><option>Dedicated</option><option>Shared</option></select>
+
+<select id="fEnv"><option value="">All environments</option><option>Production</option><option>Staging</option><option>Development</option><option>Backup/DR</option></select>
+<select id="fSt"><option value="">All statuses</option><option>Active</option><option>Maintenance</option><option>Decommissioned</option></select><select id="fProv"><option value="">All providers</option></select><select id="fOwn"><option value="">All owners</option></select></div><div class="tools"><span class="mute" id="rowCount"></span><details class="colmenu" id="colMenu"><summary>Columns</summary><div class="menu" id="colList"></div></details><button id="tgDen">Rows: compact</button></div></div>
+<div class="tw tmain"><table><thead><tr id="head"></tr></thead><tbody id="rows"></tbody></table><div class="empty" id="empty" hidden>No servers match. Add your first server or clear the filters.</div></div><div class="pager" id="pager" hidden></div></section>
+</main>
+<main id="anaMain" hidden><div class="ph"><h2>Analytics</h2></div>
+<nav class="subtabs" id="subTabs"><button class="on" data-st="ov">Overview</button><button data-st="cap">Capacity</button><button data-st="cl">Clients and backups</button><button data-st="risk">Lifecycle and risk</button><button data-st="tr">Trends</button></nav>
+<section class="fbar"><div class="fmenus" id="fmenus"></div><div class="fmisc"><input id="afClient" placeholder="Client name" aria-label="Client name"><label>Created from <input type="date" id="afFrom"></label><label>to <input type="date" id="afTo"></label><label class="chk"><input type="checkbox" id="afDec"> Include decommissioned</label></div><div class="fchips" id="fchips"></div><div class="factions"><span class="mute" id="afCount"></span><button id="afInv">Open in Inventory</button><button id="afXls">Export</button><button id="afPrint">Print report</button></div></section>
+<div class="kpis kpiA" id="kpiA"></div><div id="panes"></div></main>
+<script src="/vendor/chart.umd.js"></script>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" accept=".json" hidden>
+<script>
+const KEY="server-tracker-v1";
+const OSES={"Ubuntu":{"20.04 LTS":"2025-05-31","22.04 LTS":"2027-04-01","24.04 LTS":"2029-04-30"},"Debian":{"11":"2026-08-31","12":"2028-06-30"},"AlmaLinux":{"8":"2029-03-01","9":"2032-05-31"},"Rocky Linux":{"8":"2029-05-31","9":"2032-05-31"},"RHEL":{"7":"2024-06-30","8":"2029-05-31","9":"2032-05-31"},"CentOS":{"7":"2024-06-30","Stream 9":"2027-05-31"},"Windows Server":{"2016":"2027-01-12","2019":"2029-01-09","2022":"2031-10-14","2025":"2034-10-10"},"FreeBSD":{"13.x":"2026-04-30","14.x":"2028-11-30"},"Other":{}};
+const PROV=["Not set","Datahub","Cloud Himalaya","Silver Lining","AWS","Azure","Other"];
+const osvOpts=(os,cur)=>{const l=Object.keys(OSES[os]||{});if(cur&&!l.includes(cur))l.push(cur);return l};
+const osSel=(id,l,opts,v)=>{opts=v&&!opts.includes(v)?[...opts,v]:opts;return `<div><label for="f_${id}">${l}</label><select id="f_${id}">${opts.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("")}<option value="__other">Other (type your own)…</option></select><input id="c_${id}" hidden style="margin-top:6px" placeholder="${id==="os"?"Type the OS name":"Type your version, e.g. 22.04.3"}"></div>`};
+const vOpts=(os,cur)=>osvOpts(os,cur).map(o=>`<option>${esc(o)}</option>`).join("")+'<option value="__other">Other (type your own)…</option>';
+const dlist=(id,k)=>`<datalist id="${id}">${[...new Set(S.map(x=>x[k]).filter(Boolean))].map(o=>`<option value="${esc(o)}">`).join("")}</datalist>`;
+function numSel(id,l,v,opts,fmt){return `<div><label for="f_${id}">${l}</label><div style="display:flex;gap:6px"><input id="f_${id}" type="number" min="1" step="any" value="${+v||""}" placeholder="Enter value"><select aria-label="Quick pick ${l}" data-q="${id}" style="width:118px"><option value="">Quick pick</option>${opts.map(o=>`<option value="${o}">${fmt(o)}</option>`).join("")}</select></div></div>`}
+const caRow=a=>`<div class="g ca" style="grid-template-columns:1fr 1fr 1.6fr auto;align-items:center;margin-bottom:6px"><input list="dl_cl" data-f="client" placeholder="Client" value="${esc(a.client)}"><input data-f="name" placeholder="Application name" value="${esc(a.name)}"><input data-f="url" placeholder="https://app.client.com" value="${esc(a.url)}"><button type="button" data-rmca aria-label="Remove">\u2715</button></div>`;
+const capp=s=>s.clientApps&&s.clientApps.length?`<h3>Client applications</h3><dl class="kv">${s.clientApps.map(a=>`<dt>${esc(a.client)||"\u2013"}</dt><dd>${esc(a.name)}${a.url?` \u00b7 <a href="${esc(a.url)}" target="_blank" rel="noopener noreferrer">${esc(a.url)}</a>`:""}</dd>`).join("")}</dl>`:"";
+let S=[],sort={k:"name",d:1},DB=null,synced={},ready=false,localS=[];
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>new Date().toISOString().slice(0,10);
+const days=d=>d?Math.ceil((new Date(d)-new Date(today()))/864e5):null;
+const uid=()=>Math.random().toString(36).slice(2,9);
+function load(){try{const r=localStorage.getItem(KEY);if(r){S=JSON.parse(r);return}}catch(e){}
+S=[{id:uid(),name:"db-prod-01",host:"db01.example.com",ip:"10.0.1.10",location:"Mumbai DC",env:"Production",status:"Active",type:"Dedicated",clients:[],apps:"PostgreSQL 16",os:"Ubuntu",osv:"22.04 LTS",osEol:"2027-04-01",cpu:16,ram:64,disk:2000,diskType:"NVMe",created:"2023-03-10",owner:"Infra team",backup:"Daily 02:00",notes:"",upgrades:[{date:"2024-06-12",what:"RAM",from:"32 GB",to:"64 GB",note:"Memory pressure on reporting queries"}]},
+{id:uid(),name:"web-shared-02",host:"web02.example.com",ip:"10.0.2.21",location:"Singapore",env:"Production",status:"Active",type:"Shared",clients:["Acme Traders","Himal Foods","Bluepeak Travel"],apps:"Nginx, PHP 8.2, WordPress",os:"AlmaLinux",osv:"9.3",osEol:"2032-05-31",cpu:8,ram:32,disk:500,diskType:"SSD",created:"2024-01-05",owner:"Hosting team",backup:"Daily 03:00",notes:"cPanel accounts",clientApps:[{client:"Acme Traders",name:"Acme Web Portal",url:"https://portal.acme.example"},{client:"Himal Foods",name:"Himal Orders",url:"https://orders.himalfoods.example"},{client:"Bluepeak Travel",name:"Booking Engine",url:"https://book.bluepeak.example"}],upgrades:[]},
+{id:uid(),name:"legacy-app-03",host:"app03.example.com",ip:"10.0.3.5",location:"Kathmandu",env:"Production",status:"Maintenance",type:"Dedicated",clients:[],apps:"Java 8 billing app",os:"CentOS",osv:"7",osEol:addDays(-120),cpu:4,ram:16,disk:250,diskType:"HDD",created:"2019-08-22",owner:"Billing",backup:"Weekly",notes:"Plan migration",upgrades:[]}].map(s=>({...s,sample:true}))}
+function addDays(n){const d=new Date();d.setDate(d.getDate()+n);return d.toISOString().slice(0,10)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+if(!DB||!ready)return;
+S.forEach(s=>{const j=JSON.stringify(s);if(synced[s.id]!==j){synced[s.id]=j;DB.doc("servers/"+s.id).set(JSON.parse(j)).catch(()=>{$("#mode").textContent="Could not save to the shared database"})}});
+Object.keys(synced).forEach(id=>{if(!S.some(s=>s.id===id)){delete synced[id];DB.doc("servers/"+id).delete().catch(()=>{})}})}
+const COLS=[["name","Server"],["ip","IP address"],["type","Type"],["os","OS"],["cpu","CPU"],["ram","RAM"],["disk","Storage"],["apps","Applications"],["status","Status"],["removal","Removal date"],["owner","Owner"],["location","Location"],["created","Created"],["backup","Backup"],["backups","Backup paths"],["containers","Containers"]];
+const W0=window.innerWidth||1400;
+const DEFCOLS=W0>=1500?["name","ip","type","os","cpu","ram","disk","apps","status","removal"]:W0>=1250?["name","ip","os","cpu","ram","disk","apps","status"]:["name","ip","os","cpu","ram","disk","status"];
+let SHOW=[...DEFCOLS],DEN="0";
+try{const v=JSON.parse(localStorage.getItem("trk-cols2"));if(Array.isArray(v)&&v.length)SHOW=["name",...v.filter(k=>COLS.some(c=>c[0]===k))];DEN=localStorage.getItem("trk-den")||"0"}catch(e){}
+const VISCOLS=()=>COLS.filter(([k])=>SHOW.includes(k));
+const CW={name:24,ip:12,type:8,os:16,cpu:8,ram:11,disk:10,apps:13,status:14,removal:9,owner:10,location:10,created:9,backup:9,backups:10,containers:10};
+const COLW=k=>(CW[k]/VISCOLS().reduce((a,[c])=>a+CW[c],0)*100).toFixed(2);
+const CELLS={
+name:s=>`<td title="${esc(s.name)}"><b>${esc(s.name)}</b><small>${esc(s.env)}${s.provider&&s.provider!=="Not set"?" \u00b7 "+esc(s.provider):""}${SHOW.includes("type")?"":" \u00b7 "+esc(s.type)}</small></td>`,
+ip:s=>`<td title="${esc(s.ip)} ${esc(s.host)}">${esc(s.ip)||"\u2013"}${s.host?`<small>${esc(s.host)}</small>`:""}</td>`,
+type:s=>`<td>${esc(s.type)}</td>`,
+os:s=>`<td title="${esc(s.os)} ${esc(s.osv)}">${esc(s.os)} ${esc(s.osv)}</td>`,
+cpu:s=>`<td>${s.cpu}${capSmall(s.cpu,s.capCpu,x=>x)}</td>`,
+ram:s=>`<td>${fmtGB(+s.ram)}${capSmall(s.ram,s.capRam,fmtGB)}</td>`,
+disk:s=>`<td>${fmtGB(+s.disk)}${capSmall(s.disk,s.capDisk,fmtGB)}<small>${esc(s.diskType)}</small></td>`,
+apps:s=>`<td class="c-apps"><span class="clip" title="${esc(s.apps)}">${esc(s.apps)||"\u2013"}</span>${(cc(s)||s.hostModel)?`<small>${cc(s)} client${cc(s)===1?"":"s"}${s.hostModel?" \u00b7 "+esc(s.hostModel):""}</small>`:""}</td>`,
+status:s=>`<td class="c-st"><span class="chip ${s.status==="Active"?"ok":s.status==="Maintenance"?"warn":"bad"}">${s.status}</span>${badge(s)}${s.removal&&!SHOW.includes("removal")?`<small>Removal ${esc(s.removal)}</small>`:""}</td>`,
+removal:s=>`<td>${esc(s.removal||"\u2013")}</td>`,
+owner:s=>`<td>${esc(s.owner)||"\u2013"}</td>`,
+location:s=>`<td>${esc(s.location)||"\u2013"}</td>`,
+created:s=>`<td>${esc(s.created)||"\u2013"}</td>`,
+backup:s=>`<td>${esc(s.backup)||"\u2013"}</td>`,
+backups:s=>`<td>${(s.backupPaths||[]).length?(s.backupPaths||[]).length+" path"+((s.backupPaths||[]).length===1?"":"s"):"\u2013"}</td>`,
+containers:s=>`<td>${(s.containers||[]).length?(s.containers||[]).length+" container"+((s.containers||[]).length===1?"":"s"):"\u2013"}</td>`};
+function fmtGB(g){return g>=1000?(g/1000).toFixed(g%1000?1:0)+" TB":g+" GB"}
+function badge(s){const d=days(s.removal),e=days(s.osEol);let o="";
+if(e!==null&&e<0)o+=`<span class="chip bad">OS end of life</span>`;else if(e!==null&&e<=180)o+=`<span class="chip warn">OS EOL in ${e}d</span>`;
+if(d!==null&&d<0)o+=`<span class="chip bad">Removal date passed</span>`;else if(d!==null&&d<=30)o+=`<span class="chip warn">Removal in ${d}d</span>`;return o}
+const HM=["Docker containers","Virtual machines","cPanel / Plesk (shared hosting)","Kubernetes","Direct install (no containers)","Bare metal, shared apps","Other"];
+const cc=s=>+s.clientCount||(s.clients||[]).length;
+const capFs=s=>`<fieldset id="capfs"><legend>Actual capacity vs specs added</legend><p style="color:var(--mute);margin:0 0 10px">Actual capacity is what the server or host really has in total. The CPU, RAM and storage entered under System are what you have added so far. The difference shows in the table, the detail view, the alerts and the charts. Leave capacity empty if it is the same as what you added.</p><div class="g">${numSel("capCpu","Actual CPU cores (capacity)",s.capCpu,[4,8,16,24,32,48,52,64,96,128],x=>x+" cores")}${numSel("capRam","Actual RAM in GB (capacity)",s.capRam,[16,32,64,104,128,256,512,1024],fmtGB)}${numSel("capDisk","Actual storage in GB (capacity)",s.capDisk,[500,1000,1300,2000,4000,8000,16000],fmtGB)}<div id="shonly" class="g full" style="padding:0"><div><label for="f_clientCount">Number of clients on this server</label><input id="f_clientCount" type="number" min="0" value="${s.clientCount||""}" placeholder="e.g. 100"></div>${sel("hostModel","How the clients are hosted",["Not set",...HM],s.hostModel||"Not set")}</div></div></fieldset>`;
+const capSmall=(a,c,f)=>{if(!+c)return"";const p=Math.round(a/c*100);return `<small class="cap${+a>+c?" over":p>=90?" hi":""}" title="${p}% of the actual capacity (${f(+c)}) is added">${p}% of ${f(+c)}</small>`};
+function spareCards(act){const W=act.filter(s=>s.capCpu||s.capRam||s.capDisk);if(!W.length)return[];const sp=(c,k)=>W.reduce((a,s)=>a+Math.max(0,(+s[c]||0)-(+s[k]||0)),0);return[[sp("capCpu","cpu"),"Spare cores"],[fmtGB(sp("capRam","ram")),"Spare RAM"],[fmtGB(sp("capDisk","disk")),"Spare disk"]]}
+function capAlerts(s,o){[["Cpu","cpu","CPU cores",x=>x+" cores"],["Ram","ram","RAM",fmtGB],["Disk","disk","storage",fmtGB]].forEach(([c,k,l,f])=>{const cap=+s["cap"+c]||0,al=+s[k]||0;if(cap&&al>cap)o.push(`<div class="al bad" data-id="${s.id}">${esc(s.name)}: added ${l} (${f(al)}) is more than the actual capacity (${f(cap)})</div>`);else if(cap&&al/cap>=.9)o.push(`<div class="al" data-id="${s.id}">${esc(s.name)}: ${Math.round(al/cap*100)}% of the actual ${l} capacity is already added</div>`)})}
+function capDetail(s){const H=[...(s.history||[])].sort((a,b)=>b.date.localeCompare(a.date));if(!(s.capCpu||s.capRam||s.capDisk||s.clientCount||H.length>1))return"";
+const R=[["CPU cores","capCpu","cpu",x=>x+" cores"],["RAM","capRam","ram",fmtGB],["Storage","capDisk","disk",fmtGB]],hasCl=H.some(h=>h.clients),info=(cc(s)?cc(s)+" clients":"")+(s.hostModel?(cc(s)?" \u00b7 ":"")+"hosted as "+esc(s.hostModel):"");
+return `<h3>Capacity: actual vs added</h3>${info?`<p style="color:var(--mute);margin:0 0 8px">${info}</p>`:""}<div class="tw"><table style="min-width:0"><thead><tr><th>Resource</th><th>Actual capacity</th><th>Added</th><th>Not yet added</th><th>% added</th></tr></thead><tbody>${R.map(([l,c,k,f])=>{const cap=+s[c]||0,al=+s[k]||0;return `<tr><td>${l}</td><td>${cap?f(cap):"\u2013"}</td><td>${f(al)}</td><td>${cap?(cap>=al?f(cap-al):'<span class="chip bad">over by '+f(al-cap)+'</span>'):"\u2013"}</td><td>${cap?Math.round(al/cap*100)+"%":"\u2013"}</td></tr>`}).join("")}</tbody></table></div>${H.length?`<h3>${hasCl?"Specs added as clients grew":"Specs added over time"}</h3><div class="tw"><table style="min-width:0"><thead><tr><th>Date</th>${hasCl?"<th>Clients</th>":""}<th>CPU</th><th>RAM</th><th>Storage</th><th>Actual capacity</th></tr></thead><tbody>${H.map(h=>`<tr><td>${esc(h.date)}</td>${hasCl?`<td>${h.clients}</td>`:""}<td>${h.cpu}</td><td>${fmtGB(+h.ram)}</td><td>${fmtGB(+h.disk)}</td><td>${h.capCpu?h.capCpu+" cores / "+fmtGB(+h.capRam)+" / "+fmtGB(+h.capDisk):"\u2013"}</td></tr>`).join("")}</tbody></table></div>`:""}`}
+function drawHist(){const sel=$("#histSrv"),m=$("#histMet").value,s=S.find(x=>x.id===sel.value),H=s?[...(s.history||[])].sort((a,b)=>a.date.localeCompare(b.date)):[],cap={cpu:"capCpu",ram:"capRam",disk:"capDisk"}[m],nm={cpu:"CPU cores",ram:"RAM (GB)",disk:"Storage (GB)"}[m],hasCl=H.some(h=>h.clients);
+const ds=[{label:"Added "+nm,data:H.map(h=>h[m]),borderColor:PAL[0],backgroundColor:PAL[0],yAxisID:"y",stepped:true},{label:"Actual capacity "+nm,data:H.map(h=>h[cap]||null),borderColor:PAL[3],backgroundColor:PAL[3],borderDash:[6,4],pointRadius:0,yAxisID:"y",stepped:true,spanGaps:true}];
+if(hasCl)ds.unshift({label:"Clients (right axis)",data:H.map(h=>h.clients),borderColor:PAL[2],backgroundColor:PAL[2],yAxisID:"y1",stepped:true});
+mk("c_hist","line",H.map(h=>h.date),ds,hasCl?{scales:{y:{position:"left"},y1:{position:"right",grid:{drawOnChartArea:false}}}}:{})}
+function capCharts(A){const W=A.filter(s=>s.capCpu||s.capRam||s.capDisk),nm=W.map(s=>s.name),two=(id,c,k)=>mk(id,"bar",nm,[{label:"Actual capacity",data:W.map(s=>+s[c]||0),backgroundColor:PAL[7]},{label:"Added",data:W.map(s=>+s[k]||0),backgroundColor:PAL[0]}]),pc=(s,c,k)=>+s[c]?Math.round(s[k]/s[c]*100):0;
+two("c_capcpu","capCpu","cpu");two("c_capram","capRam","ram");two("c_capdisk","capDisk","disk");
+mk("c_cappct","bar",nm,[{label:"CPU %",data:W.map(s=>pc(s,"capCpu","cpu")),backgroundColor:PAL[0]},{label:"RAM %",data:W.map(s=>pc(s,"capRam","ram")),backgroundColor:PAL[3]},{label:"Storage %",data:W.map(s=>pc(s,"capDisk","disk")),backgroundColor:PAL[1]}],{scales:{y:{suggestedMax:100}}});
+const HS_=S.filter(s=>(s.history||[]).length),sel=$("#histSrv"),prev=sel.value;sel.innerHTML=HS_.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");if(HS_.some(s=>s.id===prev))sel.value=prev;sel.onchange=$("#histMet").onchange=drawHist;drawHist()}
+function buildColMenu(){$("#colList").innerHTML=COLS.filter(([k])=>k!=="name").map(([k,l])=>`<label><input type="checkbox" value="${k}" ${SHOW.includes(k)?"checked":""}> ${l}</label>`).join("")+'<button id="colReset" style="margin-top:6px;width:100%">Reset to default</button>'}
+const saveCols=()=>{try{localStorage.setItem("trk-cols2",JSON.stringify(SHOW))}catch(e){}};
+$("#colList").onchange=e=>{if(e.target.type!=="checkbox")return;SHOW=["name",...[...$("#colList").querySelectorAll("input:checked")].map(x=>x.value)];saveCols();render()};
+$("#colList").onclick=e=>{if(e.target.id==="colReset"){SHOW=[...DEFCOLS];saveCols();buildColMenu();render()}};
+document.addEventListener("click",e=>{if(!e.target.closest("#colMenu"))$("#colMenu").open=false});
+const applyDen=()=>{$("#rows").closest(".tmain").classList.toggle("comfy",DEN==="1");$("#tgDen").textContent="Rows: "+(DEN==="1"?"comfortable":"compact")};
+$("#tgDen").onclick=()=>{DEN=DEN==="1"?"0":"1";try{localStorage.setItem("trk-den",DEN)}catch(e){}applyDen()};
+buildColMenu();applyDen();
+const BT=["Local disk","NAS / network share","Cloud storage","Remote server (SFTP / rsync)","Offline / tape","Other"],BF=["Daily","Weekly","Monthly","Real-time","Manual"];
+const bkOpt=(l,v)=>l.map(o=>`<option ${o===v?"selected":""}>${esc(o)}</option>`).join("");
+const bkRow=b=>`<div class="bk" style="display:grid;grid-template-columns:1.2fr 1.4fr .8fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)"><input list="dl_cl" data-f="client" placeholder="Client (blank = whole server)" value="${esc(b.client)}"><select data-f="type">${bkOpt(BT,b.type)}</select><select data-f="freq">${bkOpt(BF,b.freq||"Daily")}</select><button type="button" data-rmbk aria-label="Remove this backup path">\u2715</button><input data-f="path" style="grid-column:1/-1" placeholder="/backup/acme   or   s3://bucket/acme   or   \\\\nas\\share\\acme" value="${esc(b.path)}"></div>`;
+const bkFs=s=>`<fieldset><legend>Backup paths per client</legend><p style="color:var(--mute);margin:0 0 10px">Where each client's backup is stored (on this server or somewhere else). Leave the client blank for a backup of the whole server.</p><div id="bk">${(s.backupPaths||[]).map(bkRow).join("")}</div><button type="button" data-addbk>+ Add backup path</button> <button type="button" data-bkall>Add a row for each client</button></fieldset>`;
+const bkDetail=s=>{const B=s.backupPaths||[],miss=(s.clients||[]).filter(c=>!B.some(b=>b.client===c));if(!B.length&&!miss.length)return"";
+return `<h3>Backup paths</h3>${B.length?`<div class="tw"><table style="min-width:0"><thead><tr><th style="width:24%">Client</th><th style="width:44%">Backup path</th><th style="width:20%">Type</th><th style="width:12%">Frequency</th></tr></thead><tbody>${B.map(b=>`<tr><td>${esc(b.client)||"Whole server"}</td><td style="overflow-wrap:anywhere"><code>${esc(b.path)}</code></td><td>${esc(b.type)}</td><td>${esc(b.freq)}</td></tr>`).join("")}</tbody></table></div>`:""}${miss.length?`<p style="margin:8px 0 0"><span class="chip warn">No backup path yet</span> ${miss.map(esc).join(", ")}</p>`:""}`};
+/* ===== Inventory paging and extra filters ===== */
+let PG=0,PSZ=50,INVF=null,INVTXT="";try{PSZ=+(localStorage.getItem("trk-psz")||50)}catch(e){}
+function fillInv(){[["#fProv","provider","All providers"],["#fOwn","owner","All owners"]].forEach(([id,k,lab])=>{const el=$(id),cur=el.value,vals=[...new Set(S.map(s=>s[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b)),sig=vals.join("|");if(el.dataset.sig!==sig){el.dataset.sig=sig;el.innerHTML=`<option value="">${lab}</option>`+vals.map(v=>`<option>${esc(v)}</option>`).join("");el.value=vals.includes(cur)?cur:""}})}
+function renderPager(total,pages){const p=$("#pager");p.hidden=total<=25;if(p.hidden)return;const a=total?PG*(PSZ||total)+1:0,b=PSZ?Math.min(total,(PG+1)*PSZ):total;
+p.innerHTML=`<span class="mute">Showing ${a}-${b} of ${total}</span><span>Rows per page <select id="psz" aria-label="Rows per page">${[25,50,100,200,0].map(n=>`<option value="${n}" ${n===PSZ?"selected":""}>${n||"All"}</option>`).join("")}</select> <button id="pgPrev" ${PG<=0?"disabled":""}>Previous</button> Page ${PG+1} of ${pages} <button id="pgNext" ${PG>=pages-1?"disabled":""}>Next</button></span>`}
+$("#pager").onclick=e=>{if(e.target.id==="pgPrev"&&PG>0){PG--;render();$(".tcard").scrollIntoView({block:"start"})}if(e.target.id==="pgNext"){PG++;render();$(".tcard").scrollIntoView({block:"start"})}};
+$("#pager").onchange=e=>{if(e.target.id==="psz"){PSZ=+e.target.value;try{localStorage.setItem("trk-psz",PSZ)}catch(x){}PG=0;render()}};
+$("#invBanner").onclick=e=>{if(e.target.id==="invClear"){INVF=null;INVTXT="";PG=0;render()}};
+
+/* ===== Analytics ===== */
+const DIMS={prov:{label:"Provider",get:s=>s.provider&&s.provider!=="Not set"?s.provider:"(not set)"},env:{label:"Environment",get:s=>s.env||"(none)"},type:{label:"Type",get:s=>s.type||"(none)"},status:{label:"Status",get:s=>s.status||"(none)"},os:{label:"Operating system",get:s=>((s.os||"")+" "+(s.osv||"")).trim()||"(unknown)"},owner:{label:"Owner",get:s=>s.owner||"(none)"},loc:{label:"Location",get:s=>s.location||"(none)"},host:{label:"Hosting model",get:s=>s.hostModel||"(not set)"}};
+const MFILT=["prov","env","type","status","os","owner","loc"];
+const MET={servers:["Servers",s=>1],cores:["Cores added",s=>+s.cpu||0],ram:["RAM added (GB)",s=>+s.ram||0],disk:["Storage added (GB)",s=>+s.disk||0],clients:["Clients",s=>cc(s)]};
+const pctOf=(a,c)=>+c?+a/+c*100:null;
+const worst=s=>{const v=[pctOf(s.cpu,s.capCpu),pctOf(s.ram,s.capRam),pctOf(s.disk,s.capDisk)].filter(x=>x!==null);return v.length?Math.max(...v):null};
+const SP={full90:["90% or more of capacity added",s=>{const w=worst(s);return w!==null&&w>=90}],eol90:["OS end of life within 90 days or past",s=>!!s.osEol&&days(s.osEol)<=90],nobackup:["No backup path",s=>!(s.backupPaths||[]).length],rem90:["Removal date within 90 days or past",s=>!!s.removal&&days(s.removal)<=90],noip:["No IP address",s=>!s.ip],noowner:["No owner",s=>!s.owner],noeol:["No OS end-of-life date",s=>!s.osEol],noprov:["Provider not set",s=>!s.provider||s.provider==="Not set"],nocap:["No actual capacity entered",s=>!(s.capCpu||s.capRam||s.capDisk)],nohost:["No hostname",s=>!s.host],nocont:["Docker hosting but no containers listed",s=>/docker/i.test(s.hostModel||"")&&!(s.containers||[]).length],portdup:["Duplicate host ports on a server",s=>Object.keys(portConflicts(s)).length>0]};
+const AF={prov:new Set(),env:new Set(),type:new Set(),status:new Set(),os:new Set(),owner:new Set(),loc:new Set(),client:"",from:"",to:"",dec:false,sp:null};
+const spSet=k=>{AF.sp={label:SP[k][0],fn:SP[k][1]}};
+const cloneAF=()=>({...AF,...Object.fromEntries(MFILT.map(k=>[k,new Set(AF[k])]))});
+const afMatch=(s,f)=>{if(!f.dec&&s.status==="Decommissioned")return false;for(const k of MFILT)if(f[k].size&&!f[k].has(DIMS[k].get(s)))return false;
+if(f.client){const q=f.client.toLowerCase();if(!(s.clients||[]).some(c=>c.toLowerCase().includes(q))&&!(s.clientApps||[]).some(a=>(a.client||"").toLowerCase().includes(q)))return false}
+if(f.from&&(s.created||"")<f.from)return false;if(f.to&&(s.created||"")>f.to)return false;if(f.sp&&!f.sp.fn(s))return false;return true};
+const afList=()=>S.filter(s=>afMatch(s,AF));
+const afDesc=f=>[...MFILT.flatMap(k=>f[k].size?[DIMS[k].label+": "+[...f[k]].join(", ")]:[]),f.client?"Client: "+f.client:"",f.from||f.to?"Created "+(f.from||"...")+" to "+(f.to||"..."):"",f.sp?f.sp.label:"",f.dec?"including decommissioned":""].filter(Boolean).join(" | ")||"all servers";
+const CC={c_o1:{dim:"prov",met:"servers"},c_o2:{dim:"env",met:"servers"},c_o3:{dim:"os",met:"servers"},c_o4:{dim:"owner",met:"servers"},c_cp:{dim:"prov",res:"cpu"},c_cl1:{dim:"prov",met:"clients"},c_hm:{dim:"host",met:"servers"}};
+let ST="ov",AFSIG="";
+const dsel=(id)=>`<select data-ctl="${id}" data-p="dim" aria-label="Group by">${Object.entries(DIMS).map(([k,v])=>`<option value="${k}" ${k===CC[id].dim?"selected":""}>${v.label}</option>`).join("")}</select>`;
+const msel=(id)=>`<select data-ctl="${id}" data-p="met" aria-label="Show">${Object.entries(MET).map(([k,v])=>`<option value="${k}" ${k===CC[id].met?"selected":""}>${v[0]}</option>`).join("")}</select>`;
+const card=(id,title,ctl="",hint="",wide="")=>`<div class="pn" ${wide?'style="grid-column:1/-1"':""}><div class="ph2"><h3 id="${id}_t">${title}</h3><div class="ctl">${ctl}<button class="png" data-png="${id}" title="Download this chart as an image">PNG</button></div></div><div class="cw"><canvas id="${id}"></canvas></div><div class="hint" id="${id}_h">${hint}</div></div>`;
+const tbl=(id,head,sub="")=>`<div class="tbox"><table><thead><tr>${head.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody id="${id}"></tbody></table></div><div class="hint" id="${id}_c">${sub}</div>`;
+function buildPanes(){$("#panes").innerHTML=`
+<div class="pane" id="p_ov"><div class="cg">${card("c_o1","",`Group by ${dsel("c_o1")} Show ${msel("c_o1")}`)}${card("c_o2","",`Group by ${dsel("c_o2")}`)}${card("c_o3","",`Group by ${dsel("c_o3")} Show ${msel("c_o3")}`)}${card("c_o4","",`Group by ${dsel("c_o4")} Show ${msel("c_o4")}`)}</div></div>
+<div class="pane" id="p_cap" hidden><div class="cg">${card("c_cp","",`Group by ${dsel("c_cp")} <select data-ctl="c_cp" data-p="res" aria-label="Resource"><option value="cpu">Cores</option><option value="ram">RAM</option><option value="disk">Storage</option></select>`)}${card("c_fh","How full is each server (added vs actual capacity)",`<select id="fhRes" aria-label="Resource"><option value="worst">Worst of the three</option><option value="cpu">Cores</option><option value="ram">RAM</option><option value="disk">Storage</option></select>`,"Click a bar to list those servers")}
+<div class="pn" style="grid-column:1/-1"><div class="ph2"><h3>Servers ranked</h3><div class="ctl"><select id="rkBy" aria-label="Rank by"><option value="worst">Highest % added</option><option value="cpuSp">Most spare cores</option><option value="ramSp">Most spare RAM</option><option value="diskSp">Most spare storage</option><option value="clients">Most clients</option><option value="disk">Most storage added</option><option value="cpu">Most cores added</option></select><input id="rkQ" placeholder="Search server, owner, provider" aria-label="Search ranked list"><label style="display:flex;gap:6px;align-items:center;margin:0;color:var(--ink)"><input type="checkbox" id="rkAll" style="width:auto"> Show all</label></div></div>${tbl("rkBody",["#","Server","Provider","Owner","Cores added","RAM added","Storage added","Clients"])}</div></div></div>
+<div class="pane" id="p_cl" hidden><div class="cg">${card("c_cl1","",`Group by ${dsel("c_cl1")}`)}${card("c_hm","",`Group by ${dsel("c_hm")}`)}${card("c_bkc","Backup coverage (servers)","","Click a slice to filter")}${card("c_bkt","Backup storage types (paths)")}${card("c_ctI","Docker containers by image or service")}${card("c_ctS","Servers with the most containers")}
+<div class="pn" style="grid-column:1/-1"><div class="ph2"><h3>Servers with no backup path, or clients missing one</h3></div>${tbl("nbBody",["Server","Owner","Provider","Clients","Issue"])}</div></div></div>
+<div class="pane" id="p_risk" hidden><div class="cg">${card("c_eol","OS end of life","","Click a bar to list those servers")}
+<div class="pn"><div class="ph2"><h3>Data quality checks</h3></div>${tbl("dqBody",["Check","Servers","Share",""])}</div>
+<div class="pn" style="grid-column:1/-1"><div class="ph2"><h3>OS end of life: past or within 180 days</h3></div>${tbl("eolBody",["Server","OS","End of life","When","Owner"])}</div>
+<div class="pn" style="grid-column:1/-1"><div class="ph2"><h3>Removal dates: past or within 90 days</h3></div>${tbl("rmBody",["Server","Removal date","When","Status","Owner"])}</div></div></div>
+<div class="pane" id="p_tr" hidden><div class="cg">${card("c_gr","Fleet growth (servers by created month)")}${card("c_st","",`<select id="trMet" aria-label="Metric"><option value="cpu">Cores</option><option value="ram">RAM (GB)</option><option value="disk">Storage (GB)</option><option value="clients">Clients</option></select>`,"Compare the blue and red lines: they cover the same servers. Servers without history count from their created date at their current size.")}
+<div class="pn" style="grid-column:1/-1"><div class="ph2"><h3>One server over time</h3><div class="ctl"><input id="hsQ" list="hsList" placeholder="Type a server name" aria-label="Server name"><datalist id="hsList"></datalist><select id="hsMet" aria-label="Metric"><option value="cpu">Cores</option><option value="ram">RAM (GB)</option><option value="disk">Storage (GB)</option></select><button class="png" data-png="c_hs">PNG</button></div></div><div class="cw"><canvas id="c_hs"></canvas></div><div class="hint" id="c_hs_h"></div></div></div></div>`}
+function buildFilters(){const sig=JSON.stringify(MFILT.map(k=>[...new Set(S.map(DIMS[k].get))].sort()));if(sig===AFSIG)return;AFSIG=sig;
+$("#fmenus").innerHTML=MFILT.map(k=>{const vals=[...new Set(S.map(DIMS[k].get))].sort((a,b)=>a.localeCompare(b));return `<details class="fdd" data-k="${k}"><summary>${DIMS[k].label}<span class="fc"></span></summary><div class="menu">${vals.map(v=>`<label><input type="checkbox" value="${esc(v)}"> ${esc(v)}</label>`).join("")}<button type="button" data-clr="${k}" style="margin-top:6px;width:100%">Clear</button></div></details>`}).join("")}
+function syncFilters(){document.querySelectorAll("#fmenus .fdd").forEach(d=>{const k=d.dataset.k;d.querySelectorAll("input[type=checkbox]").forEach(cb=>cb.checked=AF[k].has(cb.value));d.querySelector(".fc").textContent=AF[k].size?" ("+AF[k].size+")":""});
+if($("#afClient").value!==AF.client)$("#afClient").value=AF.client;$("#afFrom").value=AF.from;$("#afTo").value=AF.to;$("#afDec").checked=AF.dec}
+function chips(L){const c=[];MFILT.forEach(k=>AF[k].forEach(v=>c.push(`<span class="fchip" data-rm="${k}|${encodeURIComponent(v)}" title="Remove this filter">${DIMS[k].label}: ${esc(v)} \u2715</span>`)));
+if(AF.client)c.push(`<span class="fchip" data-rm="client|">Client: ${esc(AF.client)} \u2715</span>`);if(AF.from||AF.to)c.push(`<span class="fchip" data-rm="date|">Created ${esc(AF.from||"...")} to ${esc(AF.to||"...")} \u2715</span>`);if(AF.sp)c.push(`<span class="fchip" data-rm="sp|">${esc(AF.sp.label)} \u2715</span>`);
+$("#fchips").innerHTML=c.join("")+(c.length?'<button id="afClr" style="padding:2px 10px;border-radius:12px">Clear all</button>':"");$("#afCount").textContent=L.length+" of "+S.length+" servers"+(AF.dec?" (decommissioned included)":"")}
+const kp=(v,l,sp,cls)=>`<div class="stat ${sp?"click":""} ${cls||""}" ${sp?`data-sp="${sp}" title="Click to list these servers"`:""}><b>${v}</b><span>${l}</span></div>`;
+function kpis(L){const sum=f=>L.reduce((a,s)=>a+f(s),0),n=k=>L.filter(SP[k][1]).length,W=L.filter(s=>+s.capCpu>0),cap=W.reduce((a,s)=>a+ +s.capCpu,0),add=W.reduce((a,s)=>a+(+s.cpu||0),0);
+$("#kpiA").innerHTML=[kp(L.length,"Servers"),kp(sum(s=>+s.cpu||0).toLocaleString(),"Cores added"),kp(fmtGB(sum(s=>+s.ram||0)),"RAM added"),kp(fmtGB(sum(s=>+s.disk||0)),"Storage added"),kp(sum(cc).toLocaleString(),"Clients"),kp(cap?Math.round(add/cap*100)+"%":"\u2013","Cores vs capacity"),kp(n("full90"),"Over 90% added","full90",n("full90")?"warn":""),kp(n("eol90"),"OS end of life (90d)","eol90",n("eol90")?"bad":""),kp(n("nobackup"),"No backup path","nobackup",n("nobackup")?"warn":""),kp(n("rem90"),"Removal due (90d)","rem90","")].join("")}
+function groupBy(L,dim,met,n=12){const m={};L.forEach(s=>{const k=DIMS[dim].get(s);m[k]=(m[k]||0)+MET[met][1](s)});let e=Object.entries(m).sort((a,b)=>b[1]-a[1]);if(e.length>n){const rest=e.slice(n-1).reduce((a,x)=>a+x[1],0);e=[...e.slice(0,n-1),["Other ("+(e.length-n+1)+")",rest]]}return e}
+function drill(dim,label){if(!MFILT.includes(dim)||/^Other \(/.test(label))return;AF[dim]=new Set([label]);anaRender()}
+function dimChart(id,L,kind){const c=CC[id],e=groupBy(L,c.dim,c.met||"servers",kind==="doughnut"?8:12),labels=e.map(x=>x[0]),data=e.map(x=>x[1]);$("#"+id+"_t").textContent=MET[c.met||"servers"][0]+" by "+DIMS[c.dim].label.toLowerCase();
+if(kind==="doughnut")mk(id,"doughnut",labels,[{data,backgroundColor:PAL}],{onClick:i=>drill(c.dim,labels[i])});else mk(id,"bar",labels,[{data,backgroundColor:PAL[0]}],{indexAxis:"y",plugins:{legend:{display:false}},onClick:i=>drill(c.dim,labels[i])});
+$("#"+id+"_h").textContent=MFILT.includes(c.dim)?"Click a "+(kind==="doughnut"?"slice":"bar")+" to filter":""}
+const RES={cpu:["cpu","capCpu","cores",x=>x],ram:["ram","capRam","GB RAM",fmtGB],disk:["disk","capDisk","GB storage",fmtGB]};
+function capGroup(L){const c=CC.c_cp,[ak,ck,lab]=RES[c.res],W=L.filter(s=>+s[ck]>0),m={};W.forEach(s=>{const k=DIMS[c.dim].get(s);(m[k]=m[k]||[0,0]);m[k][0]+=+s[ck];m[k][1]+=+s[ak]||0});const e=Object.entries(m).sort((a,b)=>b[1][0]-a[1][0]).slice(0,12);
+$("#c_cp_t").textContent="Actual capacity vs added: "+lab+" by "+DIMS[c.dim].label.toLowerCase();mk("c_cp","bar",e.map(x=>x[0]),[{label:"Actual capacity",data:e.map(x=>x[1][0]),backgroundColor:PAL[7]},{label:"Added",data:e.map(x=>x[1][1]),backgroundColor:PAL[0]}],{onClick:i=>drill(c.dim,e[i][0])});
+$("#c_cp_h").textContent=W.length+" of "+L.length+" servers have actual capacity entered; only those are counted here."}
+const FB=[["0-25%",0,25],["25-50%",25,50],["50-75%",50,75],["75-90%",75,90],["90-100%",90,100.0001],["Over capacity",100.0001,1e9]];
+function fullHist(L){const r=$("#fhRes").value,pc=s=>r==="worst"?worst(s):pctOf(s[RES[r][0]],s[RES[r][1]]),cnt=FB.map(()=>0);let none=0;L.forEach(s=>{const p=pc(s);if(p===null){none++;return}FB.forEach((b,i)=>{if(p>=b[1]&&p<b[2])cnt[i]++})});
+const lab=[...FB.map(b=>b[0]),"No capacity entered"],data=[...cnt,none];mk("c_fh","bar",lab,[{data,backgroundColor:[PAL[0],PAL[0],PAL[0],PAL[2],PAL[3],"#8b1a1a",PAL[7]]}],{plugins:{legend:{display:false}},onClick:i=>{if(i<FB.length){const b=FB[i];AF.sp={label:"Capacity added "+b[0]+" ("+(r==="worst"?"worst resource":RES[r][2])+")",fn:s=>{const p=pc(s);return p!==null&&p>=b[1]&&p<b[2]}}}else spSet("nocap");anaRender()}})}
+const RK={worst:s=>worst(s)??-1,cpuSp:s=>Math.max(0,(+s.capCpu||0)-(+s.cpu||0)),ramSp:s=>Math.max(0,(+s.capRam||0)-(+s.ram||0)),diskSp:s=>Math.max(0,(+s.capDisk||0)-(+s.disk||0)),clients:cc,disk:s=>+s.disk||0,cpu:s=>+s.cpu||0};
+const rkCell=(s,a,c,f)=>{const cap=+s[c]||0,v=+s[a]||0;if(!cap)return f(v);const p=Math.round(v/cap*100);return `${f(v)} of ${f(cap)} (${p}%)<div class="pbar"><i class="${p>100?"d":p>=90?"w":""}" style="width:${Math.min(100,p)}%"></i></div>`};
+function rankTable(L){const by=$("#rkBy").value,q=($("#rkQ").value||"").toLowerCase(),all=$("#rkAll").checked;let R=L.filter(s=>!q||(s.name+" "+(s.owner||"")+" "+(s.provider||"")).toLowerCase().includes(q)).sort((a,b)=>RK[by](b)-RK[by](a));const total=R.length;if(!all)R=R.slice(0,15);
+$("#rkBody").innerHTML=R.map((s,i)=>`<tr class="r" data-id="${esc(s.id)}"><td>${i+1}</td><td><b>${esc(s.name)}</b></td><td>${esc(DIMS.prov.get(s))}</td><td>${esc(s.owner||"\u2013")}</td><td>${rkCell(s,"cpu","capCpu",x=>x)}</td><td>${rkCell(s,"ram","capRam",fmtGB)}</td><td>${rkCell(s,"disk","capDisk",fmtGB)}</td><td>${cc(s)||"\u2013"}</td></tr>`).join("")||'<tr><td colspan="8">No servers match.</td></tr>';
+$("#rkBody_c").textContent=all?"Showing all "+total+" servers":"Top "+Math.min(15,total)+" of "+total+" servers. Tick Show all to see the rest. Click a row for details."}
+function clientsPane(L){dimChart("c_cl1",L,"bar");{const im={};L.forEach(s=>(s.containers||[]).forEach(c=>{const k=imgKey(c);im[k]=(im[k]||0)+1}));const e=Object.entries(im).sort((a,b)=>b[1]-a[1]).slice(0,10);mk("c_ctI","bar",e.map(x=>x[0]),[{data:e.map(x=>x[1]),backgroundColor:PAL[5]}],{indexAxis:"y",plugins:{legend:{display:false}}});const t=L.filter(s=>(s.containers||[]).length).sort((a,b)=>b.containers.length-a.containers.length).slice(0,12);mk("c_ctS","bar",t.map(s=>s.name),[{data:t.map(s=>s.containers.length),backgroundColor:PAL[5]}],{indexAxis:"y",plugins:{legend:{display:false}},onClick:i=>detail(t[i].id)});$("#c_ctS_h").textContent=t.length?"Click a bar to open the server":"No containers entered yet"}dimChart("c_hm",L,"doughnut");const w=L.filter(s=>(s.backupPaths||[]).length).length;
+mk("c_bkc","doughnut",["Has a backup path","No backup path"],[{data:[w,L.length-w],backgroundColor:[PAL[1],PAL[3]]}],{onClick:i=>{if(i===1){spSet("nobackup");anaRender()}}});
+const t=grp(L.flatMap(s=>(s.backupPaths||[]).map(b=>({t:b.type||"(not set)"}))),x=>x.t),e=topN(t,8);mk("c_bkt","bar",e.map(x=>x[0]),[{data:e.map(x=>x[1]),backgroundColor:PAL[4]}],{indexAxis:"y",plugins:{legend:{display:false}}});
+const rows=[];L.forEach(s=>{const B=s.backupPaths||[],miss=(s.clients||[]).filter(c=>!B.some(b=>b.client===c));if(!B.length)rows.push([s,"No backup path at all"]);else if(miss.length)rows.push([s,"No path for: "+miss.slice(0,3).join(", ")+(miss.length>3?" (+"+(miss.length-3)+" more)":"")])});
+$("#nbBody").innerHTML=rows.slice(0,300).map(([s,m])=>`<tr class="r" data-id="${esc(s.id)}"><td><b>${esc(s.name)}</b></td><td>${esc(s.owner||"\u2013")}</td><td>${esc(DIMS.prov.get(s))}</td><td>${cc(s)||"\u2013"}</td><td>${esc(m)}</td></tr>`).join("")||'<tr><td colspan="5">Every server has a backup path.</td></tr>';
+$("#nbBody_c").textContent=rows.length+" servers need attention"+(rows.length>300?" (first 300 shown)":"")+". Click a row for details."}
+function riskPane(L){const dd=s=>s.osEol?days(s.osEol):null,B=[["Already ended",s=>{const d=dd(s);return d!==null&&d<0}],["Within 90 days",s=>{const d=dd(s);return d!==null&&d>=0&&d<=90}],["3 to 12 months",s=>{const d=dd(s);return d!==null&&d>90&&d<=365}],["More than a year",s=>{const d=dd(s);return d!==null&&d>365}],["No date entered",s=>dd(s)===null]];
+mk("c_eol","bar",B.map(b=>b[0]),[{data:B.map(b=>L.filter(b[1]).length),backgroundColor:[PAL[3],PAL[2],PAL[2],PAL[1],PAL[7]]}],{plugins:{legend:{display:false}},onClick:i=>{AF.sp={label:"OS end of life: "+B[i][0],fn:B[i][1]};anaRender()}});
+const chk=[["No IP address","noip"],["No hostname","nohost"],["No owner","noowner"],["No OS end-of-life date","noeol"],["Provider not set","noprov"],["No actual capacity entered","nocap"],["No backup path","nobackup"],["Docker hosting, no containers listed","nocont"],["Duplicate host ports","portdup"]];
+$("#dqBody").innerHTML=chk.map(([l,k])=>{const n=L.filter(SP[k][1]).length;return `<tr><td>${l}</td><td>${n}</td><td>${L.length?Math.round(n/L.length*100):0}%</td><td>${n?`<button data-sp="${k}">List</button>`:""}</td></tr>`}).join("");$("#dqBody_c").textContent="Fix these in the edit form, or fill the Excel columns.";
+const eo=L.filter(s=>dd(s)!==null&&dd(s)<=180).sort((a,b)=>a.osEol.localeCompare(b.osEol));
+$("#eolBody").innerHTML=eo.slice(0,300).map(s=>{const d=dd(s);return `<tr class="r" data-id="${esc(s.id)}"><td><b>${esc(s.name)}</b></td><td>${esc(DIMS.os.get(s))}</td><td>${esc(s.osEol)}</td><td>${d<0?`<span class="chip bad">ended ${-d}d ago</span>`:`<span class="chip warn">in ${d}d</span>`}</td><td>${esc(s.owner||"\u2013")}</td></tr>`}).join("")||'<tr><td colspan="5">None.</td></tr>';$("#eolBody_c").textContent=eo.length+" servers"+(eo.length>300?" (first 300 shown)":"");
+const rm=L.filter(s=>s.removal&&s.status!=="Decommissioned"&&days(s.removal)<=90).sort((a,b)=>a.removal.localeCompare(b.removal));
+$("#rmBody").innerHTML=rm.map(s=>{const d=days(s.removal);return `<tr class="r" data-id="${esc(s.id)}"><td><b>${esc(s.name)}</b></td><td>${esc(s.removal)}</td><td>${d<0?`<span class="chip bad">passed ${-d}d ago</span>`:`<span class="chip warn">in ${d}d</span>`}</td><td>${esc(s.status)}</td><td>${esc(s.owner||"\u2013")}</td></tr>`}).join("")||'<tr><td colspan="5">None.</td></tr>';$("#rmBody_c").textContent=rm.length+" servers"}
+const monthsBetween=(a,b)=>{const o=[];let [y,m]=a.split("-").map(Number);const [y2,m2]=b.split("-").map(Number);while(y<y2||(y===y2&&m<=m2)){o.push(y+"-"+String(m).padStart(2,"0"));if(++m>12){m=1;y++}}return o};
+const snapsOf=s=>{let H=[...(s.history||[])].sort((a,b)=>a.date.localeCompare(b.date));if(!H.length)H=[{date:s.created||"0000-00-00",clients:cc(s),cpu:+s.cpu||0,ram:+s.ram||0,disk:+s.disk||0,capCpu:+s.capCpu||0,capRam:+s.capRam||0,capDisk:+s.capDisk||0}];if(s.created&&s.created<H[0].date)H=[{...H[0],date:s.created},...H];return H};
+const valAt=(H,mEnd,k)=>{let v=0;for(const h of H){if(h.date<=mEnd)v=+h[k]||0;else break}return v};
+function trendsPane(L){const nowM=today().slice(0,7),firsts=L.map(s=>(s.created||"").slice(0,7)).filter(Boolean).sort();
+if(firsts.length){const ms=monthsBetween(firsts[0],nowM),cum=ms.map(m=>L.filter(s=>s.created&&s.created.slice(0,7)<=m).length);mk("c_gr","line",ms,[{label:"Servers",data:cum,borderColor:PAL[0],backgroundColor:PAL[0],stepped:true,pointRadius:0}],{plugins:{legend:{display:false}}})}else mk("c_gr","line",[],[{data:[]}]);
+const k=$("#trMet").value,keys={cpu:["cpu","capCpu","Cores"],ram:["ram","capRam","RAM (GB)"],disk:["disk","capDisk","Storage (GB)"],clients:["clients",null,"Clients"]}[k],SN=L.map(s=>({s,H:snapsOf(s)}));
+const starts=SN.map(x=>x.H[0].date.slice(0,7)).filter(x=>x>"0000").sort();$("#c_st_t").textContent=keys[2]+" added over time"+(keys[1]?" vs actual capacity":"");
+if(starts.length){const ms=monthsBetween(starts[0],nowM),ds=[{label:"Added",data:ms.map(m=>SN.reduce((a,x)=>a+valAt(x.H,m+"-31",keys[0]),0)),borderColor:PAL[0],backgroundColor:PAL[0],stepped:true,pointRadius:0}];
+if(keys[1]){const hasC=x=>x.H.some(h=>+h[keys[1]]>0),SC=SN.filter(hasC);ds[0].label="Added (all servers)";ds[0].borderColor=ds[0].backgroundColor=PAL[6];ds.push({label:"Added (servers with capacity entered)",data:ms.map(m=>SC.reduce((a,x)=>a+valAt(x.H,m+"-31",keys[0]),0)),borderColor:PAL[0],backgroundColor:PAL[0],stepped:true,pointRadius:0});ds.push({label:"Actual capacity",data:ms.map(m=>SC.reduce((a,x)=>a+valAt(x.H,m+"-31",keys[1]),0)),borderColor:PAL[3],backgroundColor:PAL[3],borderDash:[6,4],stepped:true,pointRadius:0})}mk("c_st","line",ms,ds,{})}else mk("c_st","line",[],[{data:[]}]);
+const HS_=S.filter(s=>(s.history||[]).length).sort((a,b)=>a.name.localeCompare(b.name));$("#hsList").innerHTML=HS_.map(s=>`<option value="${esc(s.name)}">`).join("");if(!$("#hsQ").value&&HS_.length)$("#hsQ").value=HS_[0].name;drawSrv()}
+function drawSrv(){const s=S.find(x=>x.name===$("#hsQ").value),m=$("#hsMet").value,H=s?[...(s.history||[])].sort((a,b)=>a.date.localeCompare(b.date)):[],cap={cpu:"capCpu",ram:"capRam",disk:"capDisk"}[m],nm={cpu:"Cores",ram:"RAM (GB)",disk:"Storage (GB)"}[m],hasCl=H.some(h=>h.clients);
+const ds=[{label:"Added "+nm,data:H.map(h=>h[m]),borderColor:PAL[0],backgroundColor:PAL[0],yAxisID:"y",stepped:true},{label:"Actual capacity",data:H.map(h=>h[cap]||null),borderColor:PAL[3],backgroundColor:PAL[3],borderDash:[6,4],pointRadius:0,yAxisID:"y",stepped:true,spanGaps:true}];
+if(hasCl)ds.unshift({label:"Clients (right axis)",data:H.map(h=>h.clients),borderColor:PAL[2],backgroundColor:PAL[2],yAxisID:"y1",stepped:true});
+mk("c_hs","line",H.map(h=>h.date),ds,hasCl?{scales:{y:{position:"left"},y1:{position:"right",grid:{drawOnChartArea:false}}}}:{});$("#c_hs_h").textContent=H.length?"":(s?"This server has no history yet. History is saved each time you change its specs or clients.":"Type or pick a server that has history.")}
+function anaRender(){if($("#anaMain").hidden)return;buildFilters();syncFilters();const L=afList();kpis(L);chips(L);
+document.querySelectorAll("#subTabs button").forEach(b=>b.classList.toggle("on",b.dataset.st===ST));document.querySelectorAll("#panes .pane").forEach(p=>p.hidden=p.id!=="p_"+ST);
+if(ST==="ov"){["c_o1","c_o3","c_o4"].forEach(id=>dimChart(id,L,"bar"));dimChart("c_o2",L,"doughnut")}else if(ST==="cap"){capGroup(L);fullHist(L);rankTable(L)}else if(ST==="cl")clientsPane(L);else if(ST==="risk")riskPane(L);else trendsPane(L)}
+function openInv(){const f=cloneAF();INVF=s=>afMatch(s,f);INVTXT=afDesc(f);PG=0;document.querySelector('.tabs button[data-tab=inv]').click();render()}
+function exportAF(){const L=afList();if(typeof XLSX!=="undefined"&&typeof toWB==="function"){XLSX.writeFile(toWB(L),"servers-filtered.xlsx");return}
+const cols=[["name","Name"],["ip","IP"],["provider","Provider"],["location","Location"],["env","Environment"],["status","Status"],["type","Type"],["os","OS"],["osv","OS version"],["osEol","OS end of life"],["cpu","Cores added"],["ram","RAM GB added"],["disk","Storage GB added"],["capCpu","Actual cores"],["capRam","Actual RAM GB"],["capDisk","Actual storage GB"],["clientCount","Clients"],["owner","Owner"],["removal","Removal date"],["created","Created"]],q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+const t=[cols.map(c=>q(c[1])).join(","),...L.map(s=>cols.map(([k])=>q(s[k])).join(","))].join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([t],{type:"text/csv"}));a.download="servers-filtered.csv";a.click()}
+function anaInit(){buildPanes();
+$("#subTabs").onclick=e=>{const b=e.target.closest("[data-st]");if(b){ST=b.dataset.st;anaRender()}};
+$("#fmenus").onchange=e=>{const cb=e.target;if(cb.type!=="checkbox")return;const k=cb.closest("details").dataset.k;cb.checked?AF[k].add(cb.value):AF[k].delete(cb.value);anaRender()};
+$("#fmenus").onclick=e=>{const k=e.target.dataset&&e.target.dataset.clr;if(k){AF[k].clear();anaRender()}};
+$("#afClient").oninput=e=>{AF.client=e.target.value.trim();anaRender()};$("#afFrom").onchange=e=>{AF.from=e.target.value;anaRender()};$("#afTo").onchange=e=>{AF.to=e.target.value;anaRender()};$("#afDec").onchange=e=>{AF.dec=e.target.checked;anaRender()};
+$("#fchips").onclick=e=>{if(e.target.id==="afClr"){MFILT.forEach(k=>AF[k].clear());AF.client="";AF.from=AF.to="";AF.sp=null;anaRender();return}const r=e.target.closest("[data-rm]");if(!r)return;const [k,v]=r.dataset.rm.split("|");if(MFILT.includes(k))AF[k].delete(decodeURIComponent(v));else if(k==="client")AF.client="";else if(k==="date")AF.from=AF.to="";else if(k==="sp")AF.sp=null;anaRender()};
+$("#kpiA").onclick=e=>{const c=e.target.closest("[data-sp]");if(c){spSet(c.dataset.sp);anaRender()}};
+$("#afInv").onclick=openInv;$("#afXls").onclick=exportAF;$("#afPrint").onclick=()=>window.print();
+$("#panes").onchange=e=>{const t=e.target;if(t.dataset.ctl){CC[t.dataset.ctl][t.dataset.p]=t.value}anaRender()};$("#panes").oninput=e=>{if(e.target.id==="rkQ"||e.target.id==="hsQ")anaRender()};
+$("#panes").onclick=e=>{const p=e.target.closest("[data-png]");if(p){const c=CH[p.dataset.png];if(c){const a=document.createElement("a");a.href=c.toBase64Image();a.download=p.dataset.png+".png";a.click()}return}const sp=e.target.closest("button[data-sp]");if(sp){spSet(sp.dataset.sp);anaRender();return}const r=e.target.closest("tr.r[data-id]");if(r)detail(r.dataset.id)};
+document.addEventListener("click",e=>{document.querySelectorAll("#fmenus .fdd[open]").forEach(d=>{if(!d.contains(e.target))d.open=false})})}
+anaInit();
+/* ===== Docker containers per server ===== */
+const CIMG=["mssql","postgres","mysql","mariadb","mongodb","redis","nginx","apache","node","python","php","wordpress","oracle"];let CTK=[];
+const ctPick=()=>`<option value="">+ Add a client...</option>`+CTK.map(c=>`<option>${esc(c)}</option>`).join("");
+const ctRow=c=>`<div class="ct" style="display:grid;grid-template-columns:1fr 1.9fr 1.1fr auto;gap:8px;align-items:center;padding:8px 0;border-bottom:1px dashed var(--line)"><input data-f="name" placeholder="Container name" value="${esc(c.name)}"><input data-f="image" list="dl_img" placeholder="Image or service, e.g. mssql" value="${esc(c.image)}"><input data-f="ports" placeholder="Ports, e.g. 14331:1433" value="${esc(c.ports)}"><button type="button" data-rmct aria-label="Remove this container">\u2715</button><input data-f="clients" style="grid-column:1/3" placeholder="Clients on this container (separate with ;)" value="${esc((c.clients||[]).join("; "))}"><select data-ctpick style="grid-column:3/5" aria-label="Add a client">${ctPick()}</select></div>`;
+const ctFs=s=>{CTK=[...new Set(s.clients||[])];const C=s.containers||[],op=C.length||/docker|kubernetes/i.test(s.hostModel||"");
+return `<details class="fsd" id="ctFs" ${op?"open":""}><summary>Docker containers <span id="ctCnt">${C.length?"("+C.length+")":""}</span></summary><datalist id="dl_img">${CIMG.map(i=>`<option value="${i}">`).join("")}</datalist><p style="color:var(--mute);margin:8px 0 10px">List each container on this server, the ports it uses and the clients on it. Use <b>Add several at once</b> to paste many containers.</p><input data-ctf placeholder="Filter containers" aria-label="Filter containers" style="margin-bottom:6px"><div id="ct" class="ctbox">${C.map(ctRow).join("")}</div><div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap"><button type="button" data-addct>+ Add container</button><button type="button" data-dupct>Duplicate last (next port)</button><button type="button" data-ctbulk>Add several at once</button></div><div id="ctBulk" hidden style="margin-top:8px"><textarea id="ctBulkTxt" rows="5" placeholder="One container per line:  name | image | ports | clients (separate with ;)&#10;mssql-01 | mssql | 14331:1433 | Acme; Beta&#10;mssql-02 | mssql | 14332:1433 | Gamma"></textarea><button type="button" data-ctbulkok style="margin-top:6px">Add these containers</button></div></details>`};
+const ctUpd=()=>{const n=document.querySelectorAll("#ct .ct").length;$("#ctCnt").textContent=n?"("+n+")":""};
+function ctAdd(c){$("#ct").insertAdjacentHTML("beforeend",ctRow(c));ctUpd();const l=$("#ct").lastElementChild;if(l.scrollIntoView)l.scrollIntoView({block:"nearest"});l.querySelector("[data-f=name]").focus()}
+function ctDup(){const rows=document.querySelectorAll("#ct .ct");if(!rows.length){ctAdd({});return}const r=rows[rows.length-1],g=k=>r.querySelector("[data-f="+k+"]").value;
+const ports=g("ports").split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(t=>{const m=t.match(/^((?:[\d.]+:)?)(\d+)(:\d+.*)$/);return m?m[1]+(+m[2]+1)+m[3]:t}).join(", ");
+ctAdd({name:g("name").replace(/(\d+)(\D*)$/,(m,n,rest)=>String(+n+1).padStart(n.length,"0")+rest),image:g("image"),ports,clients:[]})}
+function ctBulk(){const t=$("#ctBulkTxt").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);t.forEach(line=>{const p=line.split(/\s*\|\s*|\t/);$("#ct").insertAdjacentHTML("beforeend",ctRow({name:p[0]||"",image:p[1]||"",ports:p[2]||"",clients:(p[3]||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean)}))});$("#ctBulkTxt").value="";$("#ctBulk").hidden=true;ctUpd()}
+function ctView(b){const v=b.dataset.ctv;$("#ctC").hidden=v!=="c";$("#ctN").hidden=v!=="n";b.parentNode.querySelectorAll("[data-ctv]").forEach(x=>x.classList.toggle("on",x===b))}
+$("#dlg").oninput=e=>{const t=e.target,q=(t.value||"").toLowerCase();if(t.matches&&t.matches("[data-ctf]"))document.querySelectorAll("#ct .ct").forEach(r=>r.hidden=!!q&&![...r.querySelectorAll("input")].some(i=>i.value.toLowerCase().includes(q)));
+if(t.matches&&t.matches("[data-ctq]"))document.querySelectorAll("#ctWrap tbody tr").forEach(r=>r.hidden=!!q&&!r.textContent.toLowerCase().includes(q))};
+$("#dlg").onchange=e=>{const t=e.target;if(t.matches&&t.matches("[data-ctpick]")&&t.value){const i=t.closest(".ct").querySelector("[data-f=clients]");i.value=(i.value.trim()?i.value.trim().replace(/;\s*$/,"")+"; ":"")+t.value;t.value=""}
+if(t.id==="f_hostModel"&&/docker|kubernetes/i.test(t.value)&&$("#ctFs"))$("#ctFs").open=true};
+const portHosts=p=>String(p||"").split(/[;,]/).map(x=>x.trim()).filter(Boolean).map(t=>{let m=t.match(/^(?:[\d.]+:)?(\d+):(\d+)(?:\/\w+)?$/);if(m)return m[1];m=t.match(/^(\d+)(?:\/\w+)?$/);return m?m[1]:null}).filter(Boolean);
+function portConflicts(s){const seen={},dup={};(s.containers||[]).forEach(c=>portHosts(c.ports).forEach(p=>{(seen[p]=seen[p]||[]).push(c.name||"(unnamed)")}));Object.entries(seen).forEach(([p,l])=>{if(l.length>1)dup[p]=l});return dup}
+const imgKey=c=>{const p=(c.image||"(not set)").replace(/:[^\/:]*$/,"").split("/");let k=p.pop().toLowerCase();if(["server","community","enterprise","core","base"].includes(k)&&p.length)k=p.pop().toLowerCase();return k};
+const ctDetail=s=>{const C=s.containers||[];if(!C.length)return"";const cl=new Set(C.flatMap(c=>c.clients||[])),np=C.reduce((a,c)=>a+portHosts(c.ports).length,0),dup=portConflicts(s),map={};C.forEach(c=>(c.clients||[]).forEach(n=>(map[n]=map[n]||[]).push(c)));
+const miss=(s.clients||[]).filter(n=>!map[n]);
+const byC=C.map(c=>`<tr><td><b>${esc(c.name)}</b></td><td title="${esc(c.image)}">${esc((c.image||"").replace(/^[^\/]+\.[^\/]+\//,""))}</td><td>${esc(c.ports)||"\u2013"}</td><td>${(c.clients||[]).length?`${c.clients.length}: ${esc(c.clients.join(", "))}`:"\u2013"}</td></tr>`).join("");
+const byN=Object.keys(map).sort((a,b)=>a.localeCompare(b)).map(n=>`<tr><td><b>${esc(n)}</b></td><td>${map[n].map(c=>esc(c.name)+(c.ports?" ("+esc(c.ports)+")":"")).join("; ")}</td></tr>`).join("");
+return `<h3>Docker containers (${C.length})</h3><p style="color:var(--mute);margin:0 0 8px">${C.length} containers \u00b7 ${cl.size} clients assigned \u00b7 ${np} host ports used</p>${Object.keys(dup).length?`<p style="margin:0 0 8px"><span class="chip bad">Port conflict</span> ${Object.entries(dup).map(([p,l])=>`port ${esc(p)} is used by ${l.map(esc).join(" and ")}`).join("; ")}</p>`:""}${miss.length?`<p style="margin:0 0 8px"><span class="chip warn">Not on any container yet</span> ${miss.map(esc).join(", ")}</p>`:""}
+<div id="ctWrap"><div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button data-ctv="c" class="on">By container</button><button data-ctv="n">By client</button><input data-ctq placeholder="Search container, port or client" style="flex:1;min-width:200px;width:auto"></div>
+<div class="tbox" id="ctC"><table><thead><tr><th style="width:20%">Container</th><th style="width:22%">Image / service</th><th style="width:20%">Ports</th><th>Clients</th></tr></thead><tbody>${byC}</tbody></table></div>
+<div class="tbox" id="ctN" hidden><table><thead><tr><th style="width:30%">Client</th><th>Container (ports)</th></tr></thead><tbody>${byN}</tbody></table></div></div>`};
+function render(){
+fillInv();
+const q=$("#q").value.toLowerCase(),ft=$("#fType").value,fe=$("#fEnv").value,fs=$("#fSt").value,fp=$("#fProv").value,fo=$("#fOwn").value;
+let L=S.filter(s=>(!ft||s.type===ft)&&(!fe||s.env===fe)&&(!fs||s.status===fs)&&(!fp||s.provider===fp)&&(!fo||s.owner===fo)&&(!INVF||INVF(s))&&(!q||JSON.stringify([s.name,s.host,s.ip,s.clients,s.apps,s.os,s.osv,s.owner,s.location,s.provider,s.notes,s.clientApps,s.backupPaths,s.containers]).toLowerCase().includes(q)));
+L.sort((a,b)=>{let x=a[sort.k],y=b[sort.k];if(Array.isArray(x)){x=x.join();y=y.join()}return (x>y?1:x<y?-1:0)*sort.d});
+const total=L.length,pages=PSZ?Math.max(1,Math.ceil(total/PSZ)):1;if(PG>=pages)PG=pages-1;if(PG<0)PG=0;const Lp=PSZ?L.slice(PG*PSZ,PG*PSZ+PSZ):L;
+const act=S.filter(s=>s.status!=="Decommissioned");
+$("#stats").innerHTML=[[S.length,"Servers"],[S.filter(s=>s.type==="Dedicated").length,"Dedicated"],[S.filter(s=>s.type==="Shared").length,"Shared"],[S.reduce((a,s)=>a+cc(s),0),"Clients"],[act.reduce((a,s)=>a+ +s.cpu,0),"Cores"],[fmtGB(act.reduce((a,s)=>a+ +s.ram,0)),"RAM"],[fmtGB(act.reduce((a,s)=>a+ +s.disk,0)),"Storage"],...spareCards(act)].map(([v,l])=>`<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
+const cnt=f=>S.reduce((m,s)=>{[].concat(f(s)).forEach(k=>{if(k)m[k]=(m[k]||0)+1});return m},{});
+const bars=(t,m)=>{const mx=Math.max(1,...Object.values(m));return `<div class="pn"><h3>${t}</h3>${Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,6).map(([k,v])=>`<div class="br"><span title="${esc(k)}">${esc(k)}</span><i style="--w:${v/mx*100}%"></i><b>${v}</b></div>`).join("")||"<small>No data yet</small>"}</div>`};
+$("#ov").innerHTML=S.length?bars("Operating systems",cnt(s=>s.os+" "+s.osv))+bars("Provider / location",cnt(s=>s.provider&&s.provider!=="Not set"?s.provider:s.location))+bars("Clients per server",Object.fromEntries(S.filter(s=>cc(s)>0).map(s=>[s.name,cc(s)]))):"";
+$("#alerts").innerHTML=(!DB&&S.some(s=>s.sample)?'<div class="al" style="background:var(--accbg);color:var(--acc)" data-clear>Sample servers are loaded so you can try the app. Click here to remove them.</div>':"")+(DB&&ready&&!S.length&&localS.length?'<div class="al" style="background:var(--accbg);color:var(--acc)" data-migrate>Found '+localS.length+' servers saved in this browser. Click here to move them to the shared database.</div>':"")+act.flatMap(s=>{const o=[],d=days(s.removal),e=days(s.osEol);
+if(e!==null&&e<=180)o.push(`<div class="al ${e<0?"bad":""}" data-id="${s.id}">${esc(s.name)}: ${esc(s.os)} ${esc(s.osv)} ${e<0?"reached end of life "+(-e)+" days ago":"reaches end of life in "+e+" days"}</div>`);
+if(d!==null&&d<=30)o.push(`<div class="al ${d<0?"bad":""}" data-id="${s.id}">${esc(s.name)}: ${d<0?"removal date passed "+(-d)+" days ago":"scheduled for removal in "+d+" days"}</div>`);capAlerts(s,o);return o}).join("");
+$("#head").innerHTML=VISCOLS().map(([k,l])=>`<th data-k="${k}" style="width:${COLW(k)}%">${l}${sort.k===k?(sort.d>0?" ▲":" ▼"):""}</th>`).join("");
+$("#rows").innerHTML=Lp.map(s=>`<tr class="r" data-id="${s.id}" tabindex="0">${VISCOLS().map(([k])=>CELLS[k](s)).join("")}</tr>`).join("");
+$("#empty").hidden=!!L.length;
+$("#rowCount").textContent=L.length===S.length?S.length+" server"+(S.length===1?"":"s"):L.length+" of "+S.length+" servers";
+renderPager(total,pages);
+const ib=$("#invBanner");ib.hidden=!INVF;if(INVF)ib.innerHTML=`<span>Showing the servers selected in Analytics: <b>${esc(INVTXT)}</b></span><button id="invClear">Show all servers</button>`;
+const nAl=$("#alerts").children.length,nBad=$("#alerts").querySelectorAll(".al.bad").length;$("#alCount").innerHTML=nAl?`<span class="chip ${nBad?"bad":"warn"}" style="margin:0">${nAl}</span>`:"";
+if(!$("#anaMain").hidden)charts()}
+function fld(id,l,v="",t="text",extra=""){return `<div><label for="f_${id}">${l}</label><input id="f_${id}" type="${t}" value="${esc(v)}" ${extra}></div>`}
+function sel(id,l,opts,v){opts=v&&!opts.includes(v)?[...opts,v]:opts;return `<div><label for="f_${id}">${l}</label><select id="f_${id}">${opts.map(o=>`<option ${o===v?"selected":""}>${o}</option>`).join("")}</select></div>`}
+function form(id){
+const n=!id,s=n?{type:"Dedicated",env:"Production",status:"Active",clients:[],created:today(),diskType:"SSD",cpu:2,ram:4,disk:100,os:"Ubuntu",osv:"24.04 LTS",osEol:"2029-04-30",backup:"Daily",provider:"Not set",upgrades:[]}:S.find(x=>x.id===id);
+const d=$("#dlg");d.dataset.id=id||"";
+const known=[...new Set(S.flatMap(x=>x.clients))];
+d.innerHTML=`${dlist("dl_loc","location")}${dlist("dl_own","owner")}<datalist id="dl_cl">${known.map(c=>`<option value="${esc(c)}">`).join("")}</datalist><div class="dh"><h2>${n?"Add server":"Edit "+esc(s.name)}</h2><button data-x>Close</button></div><div class="db">
+<div class="g">${fld("name","Server name",s.name,"text","required")}${fld("host","Hostname",s.host)}${fld("ip","IP address",s.ip)}${sel("provider","Hosting provider",PROV,s.provider||"Not set")}${fld("location","Datacenter / region",s.location,"text",'list="dl_loc"')}
+${sel("env","Environment",["Production","Staging","Development","Backup/DR"],s.env)}${sel("status","Status",["Active","Maintenance","Decommissioned"],s.status)}${fld("owner","Owner / team",s.owner,"text",'list="dl_own"')}${fld("created","Created on",s.created,"date")}</div>
+<fieldset><legend>System</legend><div class="g">${osSel("os","Operating system",Object.keys(OSES).filter(k=>k!=="Other"),s.os)}${osSel("osv","OS version",osvOpts(s.os,s.osv),s.osv)}${fld("osEol","OS end-of-life date (auto-filled)",s.osEol,"date")}${numSel("cpu","CPU cores",s.cpu,[1,2,4,6,8,12,16,24,32,48,64,96,128],x=>x+" cores")}${numSel("ram","RAM in GB",s.ram,[1,2,4,8,16,32,64,128,256,512,1024],fmtGB)}${numSel("disk","Storage in GB",s.disk,[20,50,100,250,500,1000,2000,4000,8000,16000],fmtGB)}${sel("diskType","Storage type",["SSD","NVMe","HDD","SAN/NAS"],s.diskType)}${sel("backup","Backup",["None","Daily","Weekly","Monthly","Real-time replication"],s.backup||"None")}</div>
+${n?"":`<p style="color:var(--mute);margin:10px 0 0">Changing CPU, RAM or storage logs an upgrade entry automatically.</p><div class="g" style="margin-top:8px">${fld("upDate","Upgrade date",today(),"date")}${fld("upNote","Upgrade reason (optional)","")}</div>`}</fieldset>
+<fieldset><legend>Hosting</legend><div class="g">${sel("type","Server type",["Dedicated","Shared"],s.type)}<div id="cl" class="full"><label>Clients on this server</label><div class="ck" id="clk">${known.map(c=>`<label><input type="checkbox" value="${esc(c)}" ${s.clients.includes(c)?"checked":""}>${esc(c)}</label>`).join("")||'<span style="color:var(--mute)">No clients yet. Add one below.</span>'}</div><input id="f_clients" style="margin-top:8px" placeholder="Add new clients, comma separated"></div></div>
+
+<div style="margin-top:12px">${fld("apps","Applications / services hosted",s.apps)}</div><div style="margin-top:12px"><label>Client application links (client, application name, URL)</label><div id="ca">${(s.clientApps||[]).map(caRow).join("")}</div><button type="button" data-addca>+ Add application link</button></div></fieldset>
+${ctFs(s)}${bkFs(s)}${capFs(s)}<fieldset><legend>Removal and notes</legend><div class="g">${fld("removal","Removal date (planned or actual)",s.removal,"date")}<div class="full"><label for="f_notes">Notes</label><textarea id="f_notes" rows="3">${esc(s.notes)}</textarea></div></div></fieldset></div>
+<div class="df">${n?"":`<button class="dng" data-del>Delete</button>`}<button data-x>Cancel</button><button class="pri" data-save>Save</button></div>`;
+d.showModal();
+
+d.querySelectorAll("[data-q]").forEach(x=>x.onchange=()=>{if(x.value){$("#f_"+x.dataset.q).value=x.value;x.value=""}});
+const eol=()=>{const e=(OSES[$("#f_os").value]||{})[$("#f_osv").value];if(e)$("#f_osEol").value=e};
+const tog=id=>{$("#c_"+id).hidden=$("#f_"+id).value!=="__other"};
+$("#f_os").onchange=()=>{const o=$("#f_os").value;tog("os");if(o==="__other"){$("#f_osv").innerHTML='<option value="__other">Other (type your own)…</option>';tog("osv")}else{$("#f_osv").innerHTML=vOpts(o);tog("osv");eol()}};
+$("#f_osv").onchange=()=>{tog("osv");eol()}}
+function saveForm(){
+const id=$("#dlg").dataset.id,v=k=>$("#f_"+k).value.trim(),ov=k=>{const e=$("#f_"+k);return(e.value==="__other"?$("#c_"+k).value:e.value).trim()},nv=k=>+($("#f_"+k).value==="custom"?$("#c_"+k).value:$("#f_"+k).value);if(!v("name")){$("#f_name").focus();return}
+const sh=v("type")==="Shared",snap=(x,dt)=>({date:dt,clients:cc(x),cpu:+x.cpu,ram:+x.ram,disk:+x.disk,capCpu:+x.capCpu||0,capRam:+x.capRam||0,capDisk:+x.capDisk||0});
+const o={name:v("name"),provider:v("provider"),clientApps:[...document.querySelectorAll("#ca .ca")].map(r=>{const g=k=>r.querySelector("[data-f="+k+"]").value.trim(),u=g("url");return{client:g("client"),name:g("name"),url:u&&!/^https?:\/\//i.test(u)?"https://"+u:u}}).filter(a=>a.name||a.url),backupPaths:[...document.querySelectorAll("#bk .bk")].map(r=>{const g=k=>r.querySelector("[data-f="+k+"]").value.trim();return{client:g("client"),path:g("path"),type:g("type"),freq:g("freq")}}).filter(b=>b.path),containers:[...document.querySelectorAll("#ct .ct")].map(r=>{const g=k=>r.querySelector("[data-f="+k+"]").value.trim();return{name:g("name"),image:g("image"),ports:g("ports"),clients:g("clients").split(/[;,]/).map(x=>x.trim()).filter(Boolean)}}).filter(c=>c.name||c.ports||c.clients.length),host:v("host"),ip:v("ip"),location:v("location"),env:v("env"),status:v("status"),owner:v("owner"),created:v("created"),os:ov("os"),osv:ov("osv"),osEol:v("osEol"),cpu:nv("cpu")||1,ram:nv("ram")||1,disk:nv("disk")||1,diskType:v("diskType"),backup:v("backup"),type:v("type"),
+clients:[...new Set([...document.querySelectorAll("#clk input:checked")].map(x=>x.value).concat(v("clients").split(",").map(x=>x.trim()).filter(Boolean)))],apps:v("apps"),removal:v("removal"),notes:$("#f_notes").value.trim(),capCpu:nv("capCpu")||0,capRam:nv("capRam")||0,capDisk:nv("capDisk")||0,clientCount:+v("clientCount")||0,hostModel:v("hostModel")==="Not set"?"":v("hostModel")};
+if(id){const s=S.find(x=>x.id===id),dt=v("upDate")||today(),nt=v("upNote");
+[["cpu","CPU",x=>x+" cores"],["ram","RAM",x=>x+" GB"],["disk","Storage",fmtGB]].forEach(([k,l,f])=>{if(+s[k]!==o[k])s.upgrades.push({date:dt,what:l,from:f(+s[k]),to:f(o[k]),note:nt,kind:o[k]>+s[k]?"Upgrade":"Downgrade"})});
+if(s.os!==o.os||s.osv!==o.osv)s.upgrades.push({date:dt,what:"OS",from:s.os+" "+s.osv,to:o.os+" "+o.osv,note:nt,kind:"Upgrade"});
+const chg=["cpu","ram","disk","capCpu","capRam","capDisk","clientCount"].some(k=>(+s[k]||0)!==(+o[k]||0));
+if((+s.clientCount||0)!==o.clientCount)s.upgrades.push({date:dt,what:"Clients",from:String(s.clientCount||0),to:String(o.clientCount),note:nt,kind:o.clientCount>(+s.clientCount||0)?"Clients added":"Clients removed"});
+s.history=s.history||[];if(chg&&!s.history.length)s.history.push(snap(s,s.created||dt));
+Object.assign(s,o);if(chg)s.history.push({...snap(s,dt),note:nt})}else{const nw={id:uid(),upgrades:[],history:[],...o};nw.history.push(snap(nw,today()));S.push(nw)}
+save();$("#dlg").close();render()}
+function detail(id){const s=S.find(x=>x.id===id),d=$("#dlg");d.dataset.id=id;
+const up=[...s.upgrades].sort((a,b)=>b.date.localeCompare(a.date));
+const kv=[["IP address",s.ip],["Hostname",s.host],["Provider",s.provider],["Location",s.location],["Environment",s.env],["Owner",s.owner],["Created",s.created+(s.created?" ("+Math.floor((new Date()-new Date(s.created))/2.63e9)+" months ago)":"")],["OS",s.os+" "+s.osv+(s.osEol?" (EOL "+s.osEol+")":"")],["CPU / RAM",s.cpu+" cores / "+fmtGB(+s.ram)],["Storage",fmtGB(+s.disk)+" "+s.diskType],["Server type",s.type],["Clients",s.clients.join(", ")||"None added"],["Number of clients",cc(s)||""],["Hosted as",s.hostModel],["Hosted apps",s.apps],["Backup",s.backup],["Removal date",s.removal],["Notes",s.notes]];
+d.innerHTML=`<div class="dh"><h2>${esc(s.name)} ${badge(s)}</h2><button data-x>Close</button></div><div class="db"><dl class="kv">${kv.map(([k,v])=>`<dt>${k}</dt><dd>${esc(v)||"–"}</dd>`).join("")}</dl>
+${capp(s)}${bkDetail(s)}${ctDetail(s)}${capDetail(s)}<h3>Upgrade history</h3>${up.length?`<div class="tl">${up.map(u=>`<div><b>${esc(u.what)} ${esc(u.from)} → ${esc(u.to)}</b><br><small>${esc(u.date)}${u.note?" · "+esc(u.note):""}</small></div>`).join("")}</div>`:`<p style="color:var(--mute)">No upgrades recorded. Edit the server and change CPU, RAM or storage to log one.</p>`}</div>
+<div class="df"><button data-edit>Edit</button><button data-clone>Duplicate</button></div>`;d.showModal()}
+
+function csv(){const h=["name","host","ip","location","env","status","type","clients","apps","os","osv","osEol","cpu","ram_gb","disk_gb","diskType","created","owner","removal","backup","upgrades","notes"];
+const c=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+return [h.join(","),...S.map(s=>[s.name,s.host,s.ip,s.location,s.env,s.status,s.type,s.clients.join("; "),s.apps,s.os,s.osv,s.osEol,s.cpu,s.ram,s.disk,s.diskType,s.created,s.owner,s.removal,s.backup,s.upgrades.map(u=>`${u.date} ${u.what} ${u.from}>${u.to}`).join("; "),s.notes].map(c).join(","))].join("\n")}
+
+$("#add").onclick=()=>form();
+$("#q").oninput=()=>{PG=0;render()};["#fType","#fEnv","#fSt","#fProv","#fOwn"].forEach(i=>$(i).onchange=()=>{PG=0;render()});
+$("#head").onclick=e=>{const k=e.target.dataset.k;if(!k)return;sort={k,d:sort.k===k?-sort.d:1};PG=0;render()};
+$("#rows").onclick=e=>{const r=e.target.closest("tr");if(r)detail(r.dataset.id)};
+$("#rows").onkeydown=e=>{if(e.key==="Enter"&&e.target.dataset.id)detail(e.target.dataset.id)};
+$("#alerts").onclick=e=>{const a=e.target.closest(".al");if(!a)return;if(a.hasAttribute("data-migrate")){S=localS;localS=[];save();render()}else if(a.hasAttribute("data-clear")){S=S.filter(s=>!s.sample);save();render()}else detail(a.dataset.id)};
+$("#dlg").onclick=e=>{const t=e.target,id=$("#dlg").dataset.id;
+if(t.matches("[data-addct]"))ctAdd({});else if(t.matches("[data-dupct]"))ctDup();else if(t.matches("[data-rmct]")){t.closest(".ct").remove();ctUpd()}else if(t.matches("[data-ctbulk]"))$("#ctBulk").hidden=!$("#ctBulk").hidden;else if(t.matches("[data-ctbulkok]"))ctBulk();else if(t.matches("[data-ctv]"))ctView(t);else if(t.matches("[data-addca]"))$("#ca").insertAdjacentHTML("beforeend",caRow({}));else if(t.matches("[data-rmca]"))t.closest(".ca").remove();else if(t.matches("[data-addbk]"))$("#bk").insertAdjacentHTML("beforeend",bkRow({}));else if(t.matches("[data-rmbk]"))t.closest(".bk").remove();else if(t.matches("[data-bkall]")){const names=[...new Set([...document.querySelectorAll("#clk input:checked")].map(x=>x.value).concat(($("#f_clients").value||"").split(",").map(x=>x.trim()).filter(Boolean)))],have=[...document.querySelectorAll("#bk .bk [data-f=client]")].map(x=>x.value.trim());names.filter(n=>!have.includes(n)).forEach(n=>$("#bk").insertAdjacentHTML("beforeend",bkRow({client:n})))}else if(t.matches("[data-x]"))$("#dlg").close();
+else if(t.matches("[data-save]"))saveForm();
+else if(t.matches("[data-edit]"))form(id);
+else if(t.matches("[data-clone]")){const s=S.find(x=>x.id===id);S.push({...JSON.parse(JSON.stringify(s)),id:uid(),name:s.name+"-copy",upgrades:[],created:today()});save();$("#dlg").close();render()}
+else if(t.matches("[data-del]")){if(t.dataset.sure){S=S.filter(x=>x.id!==id);save();$("#dlg").close();render()}else{t.dataset.sure=1;t.textContent="Click again to delete"}}};
+$("#expj").onclick=()=>dl("servers.json",JSON.stringify(S,null,2),"application/json");
+$("#expc").onclick=()=>dl("servers.csv",csv(),"text/csv");
+$("#imp").onclick=()=>$("#file").click();
+$("#file").onchange=e=>{const f=e.target.files[0];if(!f)return;f.text().then(t=>{try{const d=JSON.parse(t);if(!Array.isArray(d))throw 0;S=d.map(x=>({clients:[],upgrades:[],...x,id:x.id||uid()}));save();render()}catch(_){$("#alerts").innerHTML='<div class="al bad">Import failed. Choose a JSON file exported from this tracker.</div>'}})};
+$("#theme").onclick=()=>{const r=document.documentElement,dark=r.dataset.theme?r.dataset.theme==="dark":matchMedia("(prefers-color-scheme:dark)").matches;r.dataset.theme=dark?"light":"dark";render()};
+function dl(name,txt,type){const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;a.click()}
+$("#expx").onclick=()=>{location.href="/api/export.xlsx"};
+async function api(m,u,b){try{const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(r.status===401){location.href="/login.html";return}if(r.status===403){$("#mode").textContent="View-only access. Change not saved.";pull();return}if(!r.ok)throw 0;$("#mode").textContent="Saved to Excel \u00b7 "+new Date().toLocaleTimeString()}catch(e){$("#mode").textContent="\u26a0 Save failed. Check the server."}}
+function save(){S.forEach(s=>{const j=JSON.stringify(s);if(synced[s.id]!==j){synced[s.id]=j;api("PUT","/api/servers/"+encodeURIComponent(s.id),s)}});Object.keys(synced).forEach(id=>{if(!S.some(s=>s.id===id)){delete synced[id];api("DELETE","/api/servers/"+encodeURIComponent(id))}})}
+async function pull(){try{const r=await fetch("/api/servers");if(r.status===401){location.href="/login.html";return}if(!r.ok)throw 0;S=await r.json();synced={};S.forEach(s=>synced[s.id]=JSON.stringify(s));$("#mode").textContent="Connected to Excel file";render()}catch(e){$("#mode").textContent="\u26a0 Cannot reach the server"}}
+const PAL=["#2f6fe0","#1d9a6c","#e0a030","#d6513f","#7a5cd6","#17a2b8","#8c9aa8","#c2559b"],CH={};
+function mk(id,type,labels,datasets,o={}){CH[id]&&CH[id].destroy();const cs=getComputedStyle(document.documentElement),mute=cs.getPropertyValue("--mute").trim(),line=cs.getPropertyValue("--line").trim(),sc=o.scales||{};
+const scales=type==="doughnut"?{}:{x:{ticks:{color:mute},grid:{color:line},...(sc.x||{})},y:{ticks:{color:mute,precision:0},grid:{color:line},beginAtZero:true,...(sc.y||{})},...(sc.y1?{y1:{ticks:{color:mute},beginAtZero:true,...sc.y1}}:{})};
+CH[id]=new Chart($("#"+id),{type,data:{labels,datasets},options:{responsive:true,maintainAspectRatio:false,indexAxis:o.indexAxis,onClick:o.onClick?(e,els)=>{if(els.length)o.onClick(els[0].index,els[0].datasetIndex)}:undefined,onHover:o.onClick?(e,els)=>{e.native.target.style.cursor=els.length?"pointer":"default"}:undefined,plugins:{legend:{display:type==="doughnut"||datasets.length>1,labels:{color:mute}},...(o.plugins||{})},scales}})}
+const grp=(L,f,v=()=>1)=>{const m={};L.forEach(s=>[].concat(f(s)).forEach(k=>{if(k)m[k]=(m[k]||0)+v(s)}));return m};
+const topN=(m,n=10)=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n);
+function charts(){
+const A=S.filter(s=>s.status!=="Decommissioned"),NL={legend:{display:false}};
+const bar=(id,m,h,col)=>{const e=topN(m);mk(id,"bar",e.map(x=>x[0]),[{data:e.map(x=>x[1]),backgroundColor:col||PAL[0]}],{indexAxis:h?"y":"x",plugins:NL})};
+const pie=(id,m)=>{const e=topN(m,8);mk(id,"doughnut",e.map(x=>x[0]),[{data:e.map(x=>x[1]),backgroundColor:PAL}])};
+const loc=s=>s.provider&&s.provider!=="Not set"?s.provider:s.location;
+pie("c_type",grp(A,s=>s.type));pie("c_env",grp(A,s=>s.env));
+bar("c_os",grp(A,s=>s.os+" "+s.osv),1);bar("c_prov",grp(A,loc),1);
+bar("c_disk",Object.fromEntries(A.map(s=>[s.name,+s.disk])),1,PAL[1]);
+bar("c_cl",Object.fromEntries(A.filter(s=>cc(s)>0).map(s=>[s.name,cc(s)])),0,PAL[4]);
+const envs=[...new Set(A.map(s=>s.env))],sum=(e,k)=>A.filter(s=>s.env===e).reduce((a,s)=>a+ +s[k],0);
+mk("c_res","bar",envs,[{label:"CPU cores",data:envs.map(e=>sum(e,"cpu")),backgroundColor:PAL[0],yAxisID:"y"},{label:"RAM (GB)",data:envs.map(e=>sum(e,"ram")),backgroundColor:PAL[3],yAxisID:"y1"}],{scales:{y:{position:"left"},y1:{position:"right",grid:{drawOnChartArea:false}}}});
+const mo=S.map(s=>(s.created||"").slice(0,7)).filter(Boolean).sort(),ms=[...new Set(mo)];let c=0;
+mk("c_grow","line",ms,[{label:"Total servers",data:ms.map(m=>c+=mo.filter(x=>x===m).length),borderColor:PAL[0],backgroundColor:PAL[0],stepped:true}]);
+const U=S.flatMap(s=>s.upgrades||[]).filter(u=>u.date),um=[...new Set(U.map(u=>u.date.slice(0,7)))].sort();
+mk("c_up","bar",um,["CPU","RAM","Storage","OS"].map((k,i)=>({label:k,data:um.map(m=>U.filter(u=>u.what===k&&u.date.slice(0,7)===m).length),backgroundColor:PAL[i]})),{scales:{x:{stacked:true},y:{stacked:true}}});
+const ey=grp(A,s=>s.osEol&&s.osEol.slice(0,4)),ks=Object.keys(ey).sort();
+mk("c_eol","bar",ks,[{data:ks.map(k=>ey[k]),backgroundColor:ks.map(k=>+k<=new Date().getFullYear()?PAL[3]:PAL[0])}],{plugins:NL});capCharts(A)}
+function charts(){anaRender()}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));$("#invMain").hidden=b.dataset.tab!=="inv";$("#anaMain").hidden=b.dataset.tab!=="ana";if(b.dataset.tab==="ana")charts()});
+let ME=null;
+const jf=async(m,u,b)=>{const r=await fetch(u,{method:m,headers:{"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined});if(r.status===401){location.href="/login.html";throw new Error("Signed out")}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Request failed");return j};
+async function whoami(){try{ME=await jf("GET","/api/me")}catch(e){return}$("#me").innerHTML=`<b>${esc(ME.name||ME.username)}</b><br><small>${esc(ME.role)}</small>`;document.body.dataset.role=ME.role;$("#usersBtn").hidden=$("#auditBtn").hidden=$("#logoBtn").hidden=$("#logoReset").hidden=ME.role!=="admin";if(ME.mustChange)pwDlg()}
+function box(title,body,foot){const d=$("#dlg");d.dataset.id="";d.innerHTML=`<div class="dh"><h2>${title}</h2><button data-x>Close</button></div><div class="db">${body}</div>${foot?`<div class="df">${foot}</div>`:""}`;if(!d.open)d.showModal();return d}
+function pwDlg(){const d=box("Change password",`${ME&&ME.mustChange?'<div class="al" style="cursor:default;margin-bottom:12px">Please set a new password before you continue.</div>':""}<div class="g"><div class="full"><label>Current password</label><input id="p0" type="password" autocomplete="current-password"></div><div><label>New password (10+ characters)</label><input id="p1" type="password" autocomplete="new-password"></div><div><label>Repeat new password</label><input id="p2" type="password" autocomplete="new-password"></div></div><p id="pe" style="color:var(--bad);margin:10px 0 0"></p>`,`<button data-x>Cancel</button><button class="pri" id="ps">Update password</button>`);
+$("#ps").onclick=async()=>{if($("#p1").value!==$("#p2").value){$("#pe").textContent="The new passwords do not match.";return}try{await jf("POST","/api/password",{oldPassword:$("#p0").value,newPassword:$("#p1").value});d.close();whoami()}catch(e){$("#pe").textContent=e.message}}}
+async function usersDlg(){const L=await jf("GET","/api/users"),enc=encodeURIComponent;
+const d=box("Manage users",`<div class="tw"><table style="min-width:600px"><thead><tr><th>User</th><th>Role</th><th>Status</th><th></th></tr></thead><tbody>${L.map(u=>`<tr data-u="${esc(u.username)}"><td><b>${esc(u.username)}</b><small>${esc(u.name)}</small></td><td><select data-role>${["admin","editor","viewer"].map(r=>`<option ${r===u.role?"selected":""}>${r}</option>`).join("")}</select></td><td>${u.disabled?'<span class="chip bad">Disabled</span>':'<span class="chip ok">Active</span>'}</td><td style="white-space:nowrap"><button data-tog>${u.disabled?"Enable":"Disable"}</button> <button data-rst>Reset password</button> <button class="dng" data-rm>Delete</button></td></tr>`).join("")}</tbody></table></div>
+<p style="color:var(--mute);margin:10px 0 0">Admin: everything, including users. Editor: add, edit and delete servers. Viewer: read only.</p>
+<h3>Add a user, or reset a password</h3><div class="g"><div><label>Username</label><input id="nu"></div><div><label>Full name</label><input id="nn"></div><div><label>Role</label><select id="nr"><option>viewer</option><option>editor</option><option>admin</option></select></div><div><label>Temporary password (10+ characters)</label><input id="np"></div></div><p id="ue" style="color:var(--bad);margin:10px 0 0"></p>`,`<button class="pri" id="na">Add user</button>`);
+const run=async f=>{try{await f();usersDlg()}catch(e){$("#ue").textContent=e.message}};
+d.querySelectorAll("tr[data-u]").forEach(r=>{const u=r.dataset.u,url="/api/users/"+enc(u);
+r.querySelector("[data-role]").onchange=e=>run(()=>jf("PUT",url,{role:e.target.value}));
+r.querySelector("[data-tog]").onclick=()=>run(()=>jf("PUT",url,{disabled:!L.find(x=>x.username===u).disabled}));
+r.querySelector("[data-rst]").onclick=()=>run(()=>jf("PUT",url,{password:$("#np").value}));
+const rm=r.querySelector("[data-rm]");rm.onclick=()=>{if(rm.dataset.sure)run(()=>jf("DELETE",url));else{rm.dataset.sure=1;rm.textContent="Click again to delete"}}});
+$("#na").onclick=()=>run(()=>jf("POST","/api/users",{username:$("#nu").value.trim(),name:$("#nn").value.trim(),role:$("#nr").value,password:$("#np").value}))}
+async function auditDlg(){const L=await jf("GET","/api/audit");box("Activity log",`<div class="tw"><table style="min-width:640px"><thead><tr><th>When</th><th>User</th><th>Action</th><th>Details</th></tr></thead><tbody>${L.map(a=>`<tr><td style="white-space:nowrap">${esc(new Date(a.t).toLocaleString())}</td><td>${esc(a.user)}</td><td>${esc(a.action)}</td><td>${esc(a.server||a.target||"")}${(a.changes||[]).map(c=>`<small>${esc(c.field)}: ${esc(c.from)} \u2192 ${esc(c.to)}</small>`).join("")}</td></tr>`).join("")||'<tr><td colspan="4">No activity yet.</td></tr>'}</tbody></table></div>`)}
+$("#pw").onclick=()=>pwDlg();$("#usersBtn").onclick=usersDlg;$("#auditBtn").onclick=auditDlg;
+$("#out").onclick=async()=>{try{await jf("POST","/api/logout")}catch(e){}location.href="/login.html"};
+const bust=()=>$("#lg").src="/logo?"+Date.now();
+$("#logoBtn").onclick=()=>$("#logoFile").click();
+$("#logoFile").onchange=e=>{const f=e.target.files[0];e.target.value="";if(!f)return;if(f.size>500000){$("#mode").textContent="Logo must be under 500 KB.";return}const r=new FileReader();r.onload=async()=>{try{await jf("POST","/api/logo",{dataUrl:r.result});bust();$("#mode").textContent="Logo updated"}catch(x){$("#mode").textContent=x.message}};r.readAsDataURL(f)};
+$("#logoReset").onclick=async()=>{try{await jf("DELETE","/api/logo");bust();$("#mode").textContent="Logo reset"}catch(x){$("#mode").textContent=x.message}};
+whoami();
+pull();setInterval(()=>{if(!$("#dlg").open)pull()},60000);
+</script>
+</body>
+</html>
