@@ -12,6 +12,7 @@
   function find() {
     const t = box.value.trim().toLowerCase(), has = (...v) => v.some(x => String(x || '').toLowerCase().includes(t)), see = can('see');
     const pages = [['Inventory', 'inv'], ['Inactive servers', 'off'], ...(see ? [['Billing', 'bill'], ['Server costs', 'cost'], ['Profit and loss', 'pl']] : []), ['Apps and backups', 'apps'], ['Analytics', 'ana']].filter(([n]) => has(n)).map(([n, k]) => ({ n, d: 'Page', f: () => go(k) }));
+    if ((can('edit') || can('money')) && has('Providers and other lists')) pages.push({ n: 'Providers and other lists', d: 'Rename or remove', f: () => optDlg() });
     if (can('add') && has('Add server')) pages.push({ n: 'Add server', d: 'Action', f: () => form() });
     const servers = S.filter(s => has(s.name, s.ip, s.host)).map(s => ({ n: s.name, d: [s.ip, isOff(s) ? s.status : ''].filter(Boolean).join(', '), f: () => detail(s.id) }));
     const clients = !t ? [] : S.flatMap(s => [...logOf(s).filter(e => !e.removed).map(e => e.client), ...otherNames(s)].filter(c => has(c)).map(c => ({ n: c, d: 'Client on ' + s.name, f: () => detail(s.id) })));

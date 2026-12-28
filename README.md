@@ -20,7 +20,7 @@ An admin decides what each role may do: click your name at the bottom of the sid
 | Download data (Excel, CSV, JSON) | yes | yes | yes | yes |
 | Add, edit and delete servers | yes | yes | no | no |
 | Change costs and billing (server costs, client amounts, billing, VAT/PAN numbers) | yes | yes | yes | no |
-| Change the price list and exchange rates | yes | no | yes | no |
+| Change prices per spec and exchange rates | yes | no | yes | no |
 | See the activity log | yes | no | no | no |
 
 - **Your own roles:** type a name under **Add a role** and tick what it may do. A role that is in use cannot be deleted; give its users another role first. Admin, Editor, Finance and Viewer always stay.
@@ -116,11 +116,11 @@ In the add/edit form, **Server cost** is **Not set**, **Free of cost**, **Billed
 
 ## Server costs page
 **Server costs** in the sidebar shows what each server should cost from its specs, next to what you really pay, per month.
-- **Price list** (admin and finance): the price of one core, one GB of RAM and one GB of storage per month. The first row counts for every provider; a provider can have its own prices. Stored in `data/finance.json`.
+- **Price per spec** (admin and finance): type the price of one core, one GB of RAM and one GB of storage per month in the boxes at the top. They count for all providers. Choose a provider in the filter, or open **Prices per provider**, to give a provider its own prices. One server can have its own prices too, under **Edit cost** or in the edit form. The currency is set under Prices per provider. Stored in `data/finance.json`.
 - The table shows the cost of the cores, RAM and storage of each server, the total, what you pay and the difference. It can be searched, filtered by provider, sorted by any column and exported to CSV.
 - **Price the actual capacity** uses the recorded capacity (or the specs added, where no capacity is recorded). **Price the specs added** uses only what has been added so far.
-- **Edit cost** changes what you pay for a server. **Use this** fills in the cost from the price list; the edit form has the same button.
-- The difference needs an exchange rate when a server is paid in another currency than the price list.
+- **Edit cost** changes what you pay for a server. **Use this** fills in the cost worked out from the price per spec; the edit form has the same button.
+- The difference needs an exchange rate when a server is paid in another currency than the price per spec.
 
 ## Profit and loss
 - **What a client pays:** in the add/edit form, each client has an **amount**, a currency and how often it is paid (monthly, yearly or one time), next to its billing status. The server's own cost is under **Cost and profit**, where the result is worked out while you type.
@@ -136,12 +136,20 @@ Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing 
 - In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
 - Each client is one line, 10 at a time; click a line to change it, or **Open all**. Search by name, VAT/PAN number or billing, or list only clients that are being billed, not billed, billed without an amount, or removed.
 - Each client has **Added on**, **Removed on**, **Billing** (**Billed**, **Not billed**, **Free of cost**, or your own wording with **+ Add your own**), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
+- **Client ID** is your own number or code for the client, typed under its name in the form (up to 40 characters, not checked). Like the VAT/PAN number it belongs to the client, so it is the same on every server. It is shown in the server details, Fleet overview and Billing, is part of the CSV exports, and can be searched there and in Inventory.
 - **VAT/PAN number** is typed under the client's name in the form, or in its column on the Billing page (press Enter to save, Escape to cancel). It belongs to the client, so a change is saved on every server that client is on. Any text up to 40 characters is accepted; the number is not checked.
 - Clients that were there before this feature have empty dates until you fill them in.
-- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To, VAT/PAN Number, Price, Currency, Billing Cycle.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To, VAT/PAN Number, Price, Currency, Billing Cycle, Client ID.
 
 ## Hosting providers
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
+
+## Rename or remove what you added
+Click your name at the bottom of the sidebar, then **Providers and other lists**. It holds providers (also the built-in ones), your own billing statuses and server cost wordings, clients, owners and locations, with the number of servers that use each. **Rename or remove** next to Hosting provider in the edit form opens the same list.
+- **Rename** changes the name on every server that uses it. A provider keeps its prices.
+- **Remove** asks what its servers get instead (for example another provider, or Not set). Removing a client deletes its dates, billing, applications and backup paths on every server; there is no undo except the daily backup.
+- Providers, owners and locations need the permission to edit servers; billing statuses and cost wordings need the permission to change costs and billing; clients need both.
+- Wrong entries in the **upgrade history** and the **specs added** table are deleted with the ✕ in the server details. The server's specs do not change.
 
 ## Use SQL Server instead of Excel
 The app can work directly on existing SQL Server tables that have the same layout as the Excel file: Servers, Upgrades, Client Apps, Capacity History, Backup Paths, Client Billing and Containers. Only Servers is required.
@@ -154,7 +162,7 @@ The app can work directly on existing SQL Server tables that have the same layou
 - Names are matched without regard to capitals, spaces or underscores (`Client Apps`, `client_apps` and `ClientApps` are the same). For other names use `"tables": { "Servers": "tbl_hosts" }` and `"columns": { "Servers": { "Hostname": "FQDN" } }`, with the Excel names on the left.
 - Named instance: `"server": "HOST\\SQLEXPRESS"`. Internal server with its own certificate: `"trustServerCertificate": true`.
 - The password can come from the `MSSQL_PASSWORD` environment variable instead of the file.
-- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. The Client Billing table needs VAT/PAN Number (text), Price (decimal), Currency (text) and Billing Cycle (text) in the same way. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
+- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. The Client Billing table needs VAT/PAN Number (text), Price (decimal), Currency (text), Billing Cycle (text) and Client ID (text) in the same way. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
 - The app never creates, changes or drops tables. A save only touches that server's rows, and is undone completely if any part fails.
 - Rows in the related tables are replaced when they are edited, so if such a table has extra columns the app does not know, that edit is refused rather than losing data.
 - Nothing is copied between Excel and SQL Server. The daily Excel backup and JSON import apply to Excel only, so back up the database yourself. Users and the activity log stay in the `data` folder.

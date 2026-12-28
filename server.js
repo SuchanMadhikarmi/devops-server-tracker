@@ -196,7 +196,7 @@ app.put('/api/roles', need('admin'), (req, res) => { // the whole list: [{ id (e
 });
 app.get('/api/audit', allow('audit'), (req, res) => {
   let t = ''; try { t = fs.readFileSync(AUDIT, 'utf8'); } catch {}
-  res.json(t.trim().split('\n').filter(Boolean).slice(-300).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).map(a => { if (!req.user.can.includes('see')) delete a.changes; return a; })); // the changes name amounts
+  res.json(t.trim().split('\n').filter(Boolean).slice(-300).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).map(a => { if (!req.user.can.includes('see')) { delete a.changes; if (/price|rates/.test(a.action)) delete a.target; } return a; })); // these name amounts
 });
 
 // ---------- server data ----------
@@ -240,6 +240,7 @@ app.put('/api/servers/:id', allow('add', 'edit', 'money'), h(async (req, res) =>
 app.delete('/api/servers/:id', allow('delete'), h(async (req, res) => {
   let g; if (SQL) g = await SQL.remove(req.params.id);
   else { const l = await read(); g = l.find(x => x.id === req.params.id); await write(l.filter(x => x.id !== req.params.id)); }
+  const f = readFx(); if (g && f.unit.srv?.some(x => x.id === req.params.id)) saveFx({ ...f, unit: { ...f.unit, srv: f.unit.srv.filter(x => x.id !== req.params.id) } });
   if (g) audit(req.user.username, 'server-deleted', { server: g.name }); res.json({ ok: 1 });
 }));
 app.get('/api/export.xlsx', allow('export'), h(async (req, res) => { audit(req.user.username, 'excel-downloaded');
@@ -250,20 +251,36 @@ app.get('/api/export.xlsx', allow('export'), h(async (req, res) => { audit(req.u
 // ---------- exchange rates (to compare currencies) and the price list (cost per core, GB of RAM and GB of storage) ----------
 const FXF = path.join(DIR, 'finance.json'), FX0 = { base: 'NPR', rates: {}, unit: { currency: 'NPR', per: [] } }, CUR = /^[A-Z]{3}$/;
 const readFx = () => { try { return { ...FX0, ...JSON.parse(fs.readFileSync(FXF, 'utf8')) }; } catch { return FX0; } };
-app.get('/api/finance', need(), (req, res) => res.json(req.user.can.includes('see') ? readFx() : FX0));
-app.put('/api/finance', allow('rates'), h(async (req, res) => { // { base, rates } or { unit }, or both
-  const { base, rates, unit } = req.body || {}, f = { ...readFx() }, bad = error => res.status(400).json({ error });
-  if (base !== undefined || rates !== undefined || !unit) {
+const saveFx = f => { fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF); };
+app.get('/api/finance', need(), (req, res) => { const f = readFx(); res.json(req.user.can.includes('see') ? f : { ...FX0, hidden: f.hidden }); });
+// A provider was renamed (to: the new name) or removed (to: ''): its prices follow, and the old name is no longer offered
+app.put('/api/provider', allow('edit'), h(async (req, res) => {
+  const { from, to } = req.body || {}, name = v => typeof v === 'string' && v.length <= 80; if (!name(from) || !from || !name(to) || from === to) return res.status(400).json({ error: 'Send the provider and its new name.' });
+  const f = readFx(), per = f.unit.per.filter(x => x.provider !== from), row = f.unit.per.find(x => x.provider === from);
+  if (row && to && !per.some(x => x.provider === to)) per.push({ ...row, provider: to });
+  saveFx({ ...f, unit: { ...f.unit, per }, hidden: [...new Set([...(f.hidden || []), from])].filter(x => x !== to).slice(-200) });
+  audit(req.user.username, to ? 'provider-renamed' : 'provider-removed', { target: to ? `${from} to ${to}` : from }); res.json({ ok: 1 });
+}));
+app.put('/api/finance', allow('rates'), h(async (req, res) => { // { base, rates }, { unit } or { server }
+  const { base, rates, unit, server } = req.body || {}, f = { ...readFx() }, bad = error => res.status(400).json({ error });
+  const price = v => v === null || (typeof v === 'number' && v >= 0 && v < 1e9), badPrice = 'Each price must be a number, 0 or more.';
+  if (base !== undefined || rates !== undefined || !(unit || server)) {
     const R = Object.entries(rates && typeof rates === 'object' ? rates : {});
     if (!CUR.test(base) || R.length > 40 || R.some(([k, v]) => !CUR.test(k) || k === base || typeof v !== 'number' || !(v > 0 && v < 1e9))) return bad('Each exchange rate must be a number above 0.');
     Object.assign(f, { base, rates: Object.fromEntries(R) });
   }
   if (unit) { // per: [{ provider ('' = every other provider), core, ram, disk }], a price or null, all per month
-    const P = unit.per, price = v => v === null || (typeof v === 'number' && v >= 0 && v < 1e9);
-    if (!CUR.test(unit.currency) || !Array.isArray(P) || P.length > 100 || P.some(x => !x || typeof x.provider !== 'string' || x.provider.length > 80 || ![x.core, x.ram, x.disk].every(price)) || new Set(P.map(x => x.provider)).size !== P.length) return bad('Each price must be a number, 0 or more.');
-    f.unit = { currency: unit.currency, per: P.map(({ provider, core, ram, disk }) => ({ provider, core, ram, disk })) };
+    const P = unit.per;
+    if (!CUR.test(unit.currency) || !Array.isArray(P) || P.length > 100 || P.some(x => !x || typeof x.provider !== 'string' || x.provider.length > 80 || ![x.core, x.ram, x.disk].every(price)) || new Set(P.map(x => x.provider)).size !== P.length) return bad(badPrice);
+    f.unit = { ...f.unit, currency: unit.currency, per: P.map(({ provider, core, ram, disk }) => ({ provider, core, ram, disk })) };
   }
-  fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF);
+  if (server) { // one server's own prices: { id, core, ram, disk }; all null = back to the prices of its provider
+    const { id, core, ram, disk } = server, p = [core, ram, disk]; if (typeof id !== 'string' || !id || id.length > 200 || !p.every(price)) return bad(badPrice);
+    const s = (await read()).find(x => x.id === id); if (!s) return res.status(404).json({ error: 'This server no longer exists.' }); server.name = s.name;
+    f.unit = { ...f.unit, srv: [...(f.unit.srv || []).filter(x => x.id !== id), ...(p.some(v => v !== null) ? [{ id, core, ram, disk }] : [])] };
+  }
+  saveFx(f);
+  if (server) audit(req.user.username, 'server-prices-changed', { server: server.name, target: `core ${server.core ?? '-'}, RAM ${server.ram ?? '-'}, storage ${server.disk ?? '-'} ${f.unit.currency}` });
   if (base) audit(req.user.username, 'exchange-rates-changed', { target: [f.base, ...Object.entries(f.rates).map(([k, v]) => `1 ${k} = ${v}`)].join(', ') });
   if (unit) audit(req.user.username, 'price-list-changed', { target: f.unit.per.map(x => `${x.provider || 'All'}: core ${x.core ?? '-'}, RAM ${x.ram ?? '-'}, storage ${x.disk ?? '-'} ${f.unit.currency}`).join('; ') });
   res.json({ ok: 1 });

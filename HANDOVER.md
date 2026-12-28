@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-28, version `v13-server-costs-and-roles`.
+Where the project stands and how to pick it up again. Last updated 2026-12-28, version `v14-client-id-and-lists`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -44,6 +44,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v11-own-cost-and-vat` | Own wording for server cost, VAT/PAN number per client (form and Billing page) |
 | `v12-profit-and-finance-role` | Client amounts, profit and loss with exchange rates, spare capacity by server with its saving, Apps and backups page, finance role, edits by two people merged in Excel mode too. Analytics > Billing shows every record (no top 12), with its own filters, a full list and CSV export |
 | `v13-server-costs-and-roles` | Server costs page with a price list per core, GB of RAM and GB of storage; admins set what each role may do and can add roles; short searchable lists in Fleet overview and the edit form; sorting in Apps and backups |
+| `v14-client-id-and-lists` | Client ID per client; price per spec typed on the Server costs page, also for one server; Providers and other lists: rename or remove providers, billing statuses, cost wordings, clients, owners and locations; delete history entries |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -52,16 +53,16 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - **Design:** plain white pages with thin lines, not cards. Blue means data or selection; green, amber and red mean status (some Analytics charts also use them to tell categories apart). Main buttons are near-black. No gradients, no capital-letter labels. It must stay easy to navigate and feel premium.
 - **SQL Server:** the tables already exist and belong to the company. The app never creates, alters or rebuilds them, starts read-only, writes only what changed for one server, and never falls back to Excel when the database is down.
 - **Profit:** a server with a missing cost or exchange rate is Incomplete, never shown as profit. Only clients set to Billed count.
-- **Roles:** the app itself checks every permission; hiding buttons is not enough. A role without "see costs" is never sent an amount. Admin cannot be limited, so nobody can lock everyone out. Editors may change costs but not the price list (the owner asked for admins and finance); an admin can change that under Roles and permissions.
+- **Roles:** the app itself checks every permission; hiding buttons is not enough. A role without "see costs" is never sent an amount. Admin cannot be limited, so nobody can lock everyone out. Editors may change costs but not the prices per spec (the owner asked for admins and finance); an admin can change that under Roles and permissions.
 - **Long lists:** nothing in a form or on the overview may make people scroll past a long list. Show one short page with search.
 - **Saving:** a change stays "unsaved" in the page until the server confirms it. If the app cannot be reached it retries every 5 seconds, and after a forced sign-in it is saved again. Do not let `pull()` overwrite unsaved changes.
 - **Error messages:** say what really went wrong and how to fix it. Do not guess a cause; a wrong hint about Excel being open cost time.
 - **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
 
 ## Open points
-1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs VAT/PAN Number, Price, Currency and Billing Cycle columns.
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs VAT/PAN Number, Price, Currency, Billing Cycle and Client ID columns.
 2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
-3. The price list has one price per GB of storage; SSD and HDD are not priced apart. Prices are per provider, not per server.
+3. There is one price per GB of storage; SSD and HDD are not priced apart, except by giving a server its own price.
 4. The saving shown for spare capacity is an estimate (average unused share of cores, RAM and storage, times the monthly cost). Exchange rates are typed in by hand.
 5. The forced password change at first sign-in is only enforced by the page, not by the server.
 6. A Docker container with only its image filled in is dropped when saving.
@@ -73,7 +74,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
 - Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
 - Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.
-- Everything together is 978 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
+- Everything together is over 1,000 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
 - To publish: check that nothing private is in the changes, commit, tag as `v13-short-name`, push `main` and the tag, and add a row to the version table above.
 - When adding a feature, add a check to the matching file in `tests/` and list any new suite in `tests/run.js`.
 - `mssql` is kept on `tedious` 19 (`overrides` in `package.json`), because version 20 needs Node 22 and the deployment guide uses Node 20.
