@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-27, version `v11-own-cost-and-vat`.
+Where the project stands and how to pick it up again. Last updated 2026-12-28, version `v12-profit-and-finance-role`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -42,6 +42,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v9-clear-save-errors` | Failed saves show the real reason; warning at start-up if the data folder is not writable |
 | `v10-cost-and-paging` | Server cost, Free of cost and own billing statuses for clients, 25 rows per page |
 | `v11-own-cost-and-vat` | Own wording for server cost, VAT/PAN number per client (form and Billing page) |
+| `v12-profit-and-finance-role` | Client amounts, profit and loss with exchange rates, spare capacity by server with its saving, Apps and backups page, finance role, edits by two people merged in Excel mode too. Analytics > Billing shows every record (no top 12), with its own filters, a full list and CSV export |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -49,14 +50,16 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 ## Decisions to keep
 - **Design:** plain white pages with thin lines, not cards. Blue means data or selection; green, amber and red mean status (some Analytics charts also use them to tell categories apart). Main buttons are near-black. No gradients, no capital-letter labels. It must stay easy to navigate and feel premium.
 - **SQL Server:** the tables already exist and belong to the company. The app never creates, alters or rebuilds them, starts read-only, writes only what changed for one server, and never falls back to Excel when the database is down.
+- **Profit:** a server with a missing cost or exchange rate is Incomplete, never shown as profit. Only clients set to Billed count.
+- **Finance role:** the app itself refuses anything but money and billing changes; hiding buttons is not enough.
 - **Saving:** a change stays "unsaved" in the page until the server confirms it. If the app cannot be reached it retries every 5 seconds, and after a forced sign-in it is saved again. Do not let `pull()` overwrite unsaved changes.
 - **Error messages:** say what really went wrong and how to fix it. Do not guess a cause; a wrong hint about Excel being open cost time.
 - **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
 
 ## Open points
-1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs a VAT/PAN Number column.
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs VAT/PAN Number, Price, Currency and Billing Cycle columns.
 2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
-3. In Excel mode, two people editing the same server at once: the last save wins silently. SQL Server mode handles this.
+3. The saving shown for spare capacity is an estimate (average unused share of cores, RAM and storage, times the monthly cost). Exchange rates are typed in by hand.
 4. The forced password change at first sign-in is only enforced by the page, not by the server.
 5. A Docker container with only its image filled in is dropped when saving.
 6. If the sign-in ends while a dialog such as Manage users is in use, the page goes to sign-in without storing unsaved edits first (the browser warns if there are any).
@@ -67,7 +70,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - `node --watch server.js` restarts on server changes, which signs everyone out. Changes in `public/` show after a refresh.
 - Work in a copy when changing the page scripts: a syntax error there breaks the running app at once.
 - Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME`. They run one at a time because several browsers at once ran the development machine out of memory.
-- Everything together is 430 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
-- To publish: check that nothing private is in the changes, commit, tag as `v12-short-name`, push `main` and the tag, and add a row to the version table above.
+- Everything together is 724 checks and takes a few minutes; `npm test -- --excel` and `npm test -- --sql` run half each.
+- To publish: check that nothing private is in the changes, commit, tag as `v13-short-name`, push `main` and the tag, and add a row to the version table above.
 - When adding a feature, add a check to the matching file in `tests/` and list any new suite in `tests/run.js`.
 - `mssql` is kept on `tedious` 19 (`overrides` in `package.json`), because version 20 needs Node 22 and the deployment guide uses Node 20.

@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-DevOps Server Tracker: a server inventory web app (Express + vanilla JS) that stores its data in an Excel file or in existing SQL Server tables. This is the active version (12262026). The older 12242026 copy two folders up is kept only for reference; do not edit it.
+DevOps Server Tracker: a server inventory web app (Express + vanilla JS) that stores its data in an Excel file or in existing SQL Server tables. The GitHub repository is public, so never commit `data/`, passwords or real server details.
 
 Read `HANDOVER.md` first: current state, decisions to keep and open points. Update it when a piece of work is finished.
 
@@ -17,7 +17,18 @@ npm run demo -- --force         # replace existing data (a backup is kept first)
 npm run check-mssql             # read-only check of the SQL Server settings, tables and columns
 ```
 
-There is no build step or linter. `npm test` runs the browser and API checks in `tests/` on Excel and on a SQL Server stand-in; `npm test -- --excel ui billing` runs only some (see the top of `tests/run.js`). To try a change by hand, run against a throwaway data folder so the real `data/` is never touched:
+There is no build step or linter.
+
+```sh
+npm test                        # every suite on Excel, then on the SQL Server stand-in (a few minutes)
+npm test -- billing             # one suite, on both storage types
+npm test -- --excel ui billing  # chosen suites on one storage type (--excel or --sql)
+npm test -- --keep ui           # keep the screenshots and logs
+```
+
+Tests need a Chromium browser: `npx playwright-core install chromium-headless-shell`, or set `CHROME` to its path. Each suite is a script in `tests/` that drives a temporary copy of the app with the demo data and prints `PASS` or `FAIL` lines. Add checks to the matching suite; a new suite must also be listed in `SHARED` in `tests/run.js` (or in `SQL_ONLY` and the `jobs` line below it).
+
+To try a change by hand, run against a throwaway data folder so the real `data/` is never touched:
 
 ```sh
 export DATA_DIR=/some/tmp/dir PORT=auto ADMIN_PASSWORD=scratch-pass-123
@@ -32,12 +43,13 @@ npm run demo && npm start       # the chosen port is printed at start-up
 - Login version: `server.js` + `public/index.html` + `public/login.html`.
 - Plain HTML version: `html-version/index.html` and `html-version/demo.html`. No server or login; data is in localStorage and Excel is handled in the browser by inlined SheetJS. The two files differ only in title/branding, storage key and the embedded `DEMO` data.
 
-UI code is copied between `public/index.html` and both HTML files, so a UI change usually has to be made in all three. The HTML files are over 1 MB with inlined minified libraries (xlsx, Chart.js): search with `grep -n ... | cut -c1-200` rather than reading them whole.
+The plain HTML version has not been changed since `v1-original`: it has the old design and no client dates or billing, server cost, profit and loss, VAT numbers or Inactive servers view, and it drops the Client Billing sheet on export. New work has gone into the login version only. Change the HTML version when asked to, and then make the same edit in both files. They are over 1 MB with inlined minified libraries (xlsx, Chart.js): search with `grep -n ... | cut -c1-200` rather than reading them whole.
 
 **Storage**
 - `schema.js` holds the column tables and `SHEETS`, plus `assemble()` (rows to servers) and `flatten()` (server to rows). Both storage types use it.
 - `DATA_DIR/mssql.json` with `"enabled": true` switches from Excel to SQL Server (`mssql-store.js`). There is no fallback to Excel if the database is down, on purpose.
-- SQL Server tables belong to the user: never create, alter or rebuild them. `save()` compares with the current rows inside a transaction and writes only what changed for one server. The browser sends `_was` (the record as it was loaded) so edits by two people are merged or refused. Read-only is the default.
+- SQL Server tables belong to the user: never create, alter or rebuild them. `save()` compares with the current rows inside a transaction and writes only what changed for one server. Read-only is the default.
+- In both storage types the browser sends `_was` (the record as it was loaded) and `merge()` in `schema.js` keeps other people's edits or refuses with 409. Records are compared through `canon()`, because the page's version can lack empty fields.
 - This code has only been tested against a stand-in for the driver, never a real SQL Server.
 
 **Excel storage (`server.js`)**
@@ -46,29 +58,32 @@ UI code is copied between `public/index.html` and both HTML files, so a UI chang
 - Columns are matched by header text, falling back to position. Renaming a header breaks existing users' files.
 - Server data routes must go through the `h()` wrapper, which serialises file access via `lock()`. `write()` makes the daily backup and replaces the file atomically.
 
-**Adding a server field** touches: `F` in `schema.js` (plus `NUM` or `LST` if numeric or a list), the form, `saveForm()` and `detail()` in `public/index.html`, the same UI code plus `F` and `fromWB()`/`toWB()` in both HTML files, and `templates/servers-template.xlsx`.
+**Adding a server field** touches: `F` in `schema.js` (plus `NUM` or `LST` if numeric or a list), the form, `saveForm()` and `detail()` in `public/index.html`, and `templates/servers-template.xlsx`. For SQL Server, a missing column only makes saving that field fail with a message, so list the new column in `README.md`; if it is a number or date, also add its header to `N` or `D` in `tests/fake-mssql/mssql.js`. If the HTML version should have it too: the same UI code plus `F` and `fromWB()`/`toWB()` in both files.
 
 **Auth (`server.js`)**
 - Users are in `DATA_DIR/users.json`, sessions are in memory (a restart signs everyone out), and actions are appended to `DATA_DIR/audit.log`.
-- Guard routes with `need(...roles)`; roles are admin, editor and viewer. The frontend only hides controls by role.
+- Guard routes with `need(...roles)`; roles are admin, editor, finance and viewer. The frontend only hides controls by role.
+- The finance role goes through `financeEdit()` in `schema.js`: it applies only the fields in `FIN` and `FINLOG` to the stored server and refuses any other change. A new money field must be added there. In the page, `isFin()` switches `form()`/`saveForm()` to `finForm()`/`saveFin()`.
 - `mustChange` (forced password change) is enforced only by the frontend.
 - Non-GET requests are rejected if the `Origin` hostname does not match the host (ports ignored).
 
 **Frontend (`public/index.html`)**
-- All servers are held in the global `S`. Code mutates `S`, then calls `save()` and `render()`. `save()` compares each server with the `synced` snapshots and sends a PUT or DELETE for each difference; `synced` is updated only when the server confirms, failed saves are retried (`later()`), and unsaved edits are carried over a forced sign-in (`toLogin()`, `restore()`); `pull()` reloads everything every 60 seconds unless a dialog is open. PUT sends the whole server record, so the last write wins.
+- All servers are held in the global `S`. Code mutates `S`, then calls `save()` and `render()`. `save()` compares each server with the `synced` snapshots and sends a PUT or DELETE for each difference; `synced` is updated only when the server confirms, failed saves are retried (`later()`), and unsaved edits are carried over a forced sign-in (`toLogin()`, `restore()`); `pull()` reloads everything every 60 seconds unless a dialog is open. PUT sends the whole server record plus `_was` (see Storage).
 - `saveForm()` generates the `upgrades` and `history` rows when specs or client counts change. The server does not.
-- The script contains leftover earlier definitions of some functions. `save()` and `charts()` are each declared twice (in the HTML version `pull()` is too), and the later one wins. Edit the last definition.
+- The script contains leftover earlier definitions of some functions. `save()` and `charts()` are each declared twice (in the HTML version `save()` three times and `pull()` twice), and the last one wins. Edit the last definition.
 - The Analytics tab is driven by lookup tables: `DIMS` (group-by), `MET` (metrics), `SP` (special filters behind the warning cards) and `AF` (active filter state), all rendered by `anaRender()`.
 - Values put into HTML strings must go through `esc()`.
 - Styling is in `public/app.css` (light and dark colour tokens at the top). Blue means data or selection; green, amber and red only mean status; main buttons are near-black. `public/ui.js` adds the Ctrl K jump menu, toasts (it watches `#mode`), drawer section tabs, menu closing and the remembered theme. Icons are inline Lucide SVGs, fonts come from `@fontsource` through `/fonts`. Chart colours are `PAL_LIGHT` / `PAL_DARK`, copied into `PAL` by theme.
 - The "Needs attention" list, its filters and the notices in a server's details all come from the `ISSUES` array; add a new warning there. Capacity bars come from `meter`, `capCell` and `capMeters`.
-- Clients: `clientLog` holds one record per stay (`added`, `removed`, `billing`, `billedFrom`, `billedTo`, `vat`), and `clients` holds only the names currently on the server. `saveForm()` derives `clients` from the log; keep them in step. `logOf()` fills in records for older data that has none. The form code is `clFs()`/`clSet()`, the details view `clDetail()`.
+- Clients: `clientLog` holds one record per stay (`added`, `removed`, `billing`, `billedFrom`, `billedTo`, `vat`, `price`, `currency`, `cycle`), and `clients` holds only the names currently on the server. `saveForm()` derives `clients` from the log; keep them in step. `logOf()` fills in records for older data that has none. The form code is `clFs()`/`clSet()`, the details view `clDetail()`.
 - The Billing page is `#billMain`, drawn by `billRender()`; a client's billing status comes from `billState()`. `billing` is `Yes`, `No`, `Free of cost` or the user's own text, normalised by `billing()` in `schema.js` and `bNorm()` in the page (keep the two the same). Only `Yes` counts as billed. Own statuses get the prefix `c:` in `billState()`; `bLab()` gives the label.
 - `vat` (VAT/PAN number) belongs to the client: `vatSet()` writes it to that client's records on every server, `vatOf()` looks it up. On the Billing page `vatEdit()` edits it in the table, and `billRender()` waits while a number is being typed.
-- Server cost is `costType`, `cost`, `currency` and `costCycle`; `costText()` formats it. `costType` is blank, `Free of cost`, `Billed` or the user's own text (`cNorm()` in the page, `costType()` in `schema.js`; keep the two the same).
-- Paging: `pagerBar()` draws the control and `pageOf()` cuts the list, for Inventory (`PG`), Billing (`BPG`) and Clients per server (`CPS.pg`). Set the page back to 0 when a filter or sort changes.
+- Server cost is `costType`, `cost`, `currency` and `costCycle`; `costText()` formats it and `costFs()`/`costInit()`/`readCost()` are its form. `costType` is blank, `Free of cost`, `Billed` or the user's own text (`cNorm()` in the page, `costType()` in `schema.js`; keep the two the same).
+- Analytics > Billing is `billPane()`: `abRows()` builds one row per record, `bfMatch()` applies its own filters (`BLF`) on top of `AF`, and the figures, charts and list all use that result. `billBars()` makes the chart taller for each bar instead of cutting the list; do not bring back a top-N limit. `abDraw()` redraws only the list, for paging and sorting.
+- Money: `finOf()` works out one server's cost, income and profit per month and is used everywhere (form, details, `#plMain`, Inventory column, `ISSUES`); do not calculate profit elsewhere. Missing costs or exchange rates give the state `open` (Incomplete), never a profit. `finBase()` converts to the base currency or returns null. Rates are in `DATA_DIR/finance.json` (`/api/finance`, `FX`). `spareOf()` gives the spare share and its saving. Client amounts are `price`, `currency` and `cycle` on `clientLog` records.
+- Apps and backups is `#appMain` (`apRender()`, tables in `APK`). `copyBtn()` copies text and `rowQ()` adds a search box to a long list.
+- Paging: `pagerBar()` draws the control and `pageOf()` cuts the list, for Inventory (`PG`), Billing (`BPG`), Analytics > Billing (`ABP`), Profit and loss (`PLS.pg`), Apps and backups (`APS.pg`) and Clients per server (`CPS.pg`). Set the page back to 0 when a filter or sort changes.
 - Inventory and Inactive servers share `#invMain`; the `OFF` flag picks the view and `isOff()` defines inactive (`OFFST`). Inventory totals, alerts and overview count working servers only.
-- The plain HTML version does not yet have client billing or the Inactive view, and drops the Client Billing sheet on export.
 - Docker containers: the form section is `ctFs()`/`ctRow()`, the details view is `ctDetail()`, and `portConflicts()` finds duplicate host ports (used in the details view and the `portdup` check in `SP`). In Excel, a container's clients are one cell joined with `; `. `$("#dlg").oninput` and `.onchange` are single assigned handlers, so extend them rather than reassigning.
 
 ## Deployment

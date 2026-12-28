@@ -6,7 +6,7 @@ const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client'
 const HS = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['clients','Clients',10],['cpu','Added CPU Cores',14],['ram','Added RAM GB',14],['disk','Added Storage GB',16],['capCpu','Actual CPU Cores',14],['capRam','Actual RAM GB',14],['capDisk','Actual Storage GB',16],['note','Note',30]];
 const BP = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['path','Backup Path',50],['type','Storage Type',24],['freq','Frequency',12]];
 const CT = [['sid','Server ID',10],['sname','Server Name',20],['name','Container',24],['image','Image / Service',30],['ports','Ports',26],['clients','Clients',70]];
-const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12],['vat','VAT/PAN Number',16]];
+const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12],['vat','VAT/PAN Number',16],['price','Price',12],['currency','Currency',10],['cycle','Billing Cycle',13]];
 const NUM = ['cpu','ram','disk','capCpu','capRam','capDisk','clientCount','cost'], LST = ['clients'];
 const SHEETS = { // key: [sheet or table name, columns]
   servers: ['Servers', F], upgrades: ['Upgrades', U], clientApps: ['Client Apps', CA], history: ['Capacity History', HS],
@@ -19,6 +19,8 @@ const split = v => String(v).split(/[;,]/).map(x => x.trim()).filter(Boolean);
 const billing = v => { const s = String(v ?? '').trim(), k = s.toLowerCase(); return ['yes', 'billed', 'enabled', 'true'].includes(k) ? 'Yes' : !k || ['no', 'not billed', 'disabled', 'false'].includes(k) ? 'No' : ['free', 'free of cost'].includes(k) ? 'Free of cost' : s; };
 // Server cost is blank, "Free of cost", Billed or the user's own wording. The page has the same rule (cNorm).
 const costType = (v, price) => { const s = String(v ?? '').trim(); return /^free( of cost)?$/i.test(s) ? 'Free of cost' : /^(billed|paid|yes)$/i.test(s) || (!s && price > 0) ? 'Billed' : /^not set$/i.test(s) ? '' : s; };
+
+const amount = v => Math.max(0, Number(typeof v === 'string' ? v.replace(/[^\d.-]/g, '') : v) || 0); // "NPR 12,000" typed in Excel
 
 // rows of every sheet or table -> list of servers with their related rows nested inside
 function assemble(t) {
@@ -36,7 +38,7 @@ function assemble(t) {
     o.clientApps = of('clientApps', o.id);
     o.history = of('history', o.id).map(h => ({ ...h, date: String(h.date), ...Object.fromEntries(HNUM.map(k => [k, +h[k] || 0])) }));
     o.backupPaths = of('backupPaths', o.id);
-    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo), vat: String(c.vat ?? '').trim() }));
+    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo), vat: String(c.vat ?? '').trim(), price: amount(c.price), currency: String(c.currency ?? '').trim(), cycle: String(c.cycle ?? '').trim() }));
     o.containers = of('containers', o.id).map(c => ({ name: String(c.name), image: String(c.image), ports: String(c.ports), clients: split(c.clients) }));
     return o;
   });
@@ -47,9 +49,57 @@ function flatten(s) {
   const at = { sid: s.id, sname: s.name }, kids = (k, f = x => x) => (s[k] || []).map(x => ({ ...at, ...f(x) }));
   return {
     servers: [{ ...s, ...Object.fromEntries(LST.map(k => [k, (s[k] || []).join('; ')])) }],
-    upgrades: kids('upgrades'), clientApps: kids('clientApps'), history: kids('history'), backupPaths: kids('backupPaths'), clientLog: kids('clientLog'),
+    upgrades: kids('upgrades'), clientApps: kids('clientApps'), history: kids('history'), backupPaths: kids('backupPaths'), clientLog: kids('clientLog', c => ({ ...c, price: +c.price || '' })), // no price stays an empty cell
     containers: kids('containers', c => ({ ...c, clients: (c.clients || []).join('; ') })),
   };
 }
 
-module.exports = { SHEETS, NUM, assemble, flatten };
+class StoreError extends Error { constructor(message, status = 400) { super(message); this.status = status; } } // message is safe to show to users
+
+// ---------- merging edits, the same for Excel and SQL Server ----------
+// canon: a server exactly as it would be read back, so records from the page and from storage can be compared
+const canon = s => { const t = flatten(s); return assemble(Object.fromEntries(Object.entries(SHEETS).map(([key, [, cols]]) => [key, t[key].map(r => Object.fromEntries(cols.map(([k]) => [k, r[k] ?? ''])))])))[0]; };
+const same = (a, b) => { const j = x => JSON.stringify(x ?? '', (k, v) => typeof v === 'number' ? String(v) : typeof v === 'string' ? v.trim() : v); return j(a) === j(b); };
+const CONFLICT = 'Someone else changed this server at the same time. The latest version has been loaded, so please make your change again.';
+
+// now: what is stored. next: the server as edited. was: the server as that person last loaded it. Only real edits are applied.
+function merge(now, next, was) {
+  const n = canon({ ...next, id: now.id }), w = canon({ ...was, id: now.id }), out = { ...next, id: now.id };
+  for (const k of Object.keys({ ...now, ...n })) {
+    if (k === 'id' || same(n[k], w[k])) { out[k] = now[k]; continue; }
+    if (!same(now[k], w[k]) && !same(now[k], n[k])) {
+      if (k === 'clientLog' && same(fullLog(n), fullLog(w))) { out[k] = now[k]; continue; } // the page only filled in blank records: not an edit
+      throw new StoreError(CONFLICT, 409);
+    }
+  }
+  return out;
+}
+
+// ---------- the finance role: may change costs, client amounts, billing and VAT/PAN numbers, and nothing else ----------
+const FIN = ['costType', 'cost', 'currency', 'costCycle'], FINLOG = ['billing', 'billedFrom', 'billedTo', 'vat', 'price', 'currency', 'cycle'], FIXED = ['client', 'added', 'removed'];
+// every client has a record, also where older data has none (the page has the same rule: logOf)
+const fullLog = s => { const have = new Set(s.clientLog.map(e => e.client)); return [...s.clientLog.map(e => ({ ...e })), ...s.clients.filter(c => !have.has(c)).map(client => ({ client, added: '', removed: '', billing: 'No', billedFrom: '', billedTo: '', vat: '', price: 0, currency: '', cycle: '' }))]; };
+function financeEdit(now, next, was) {
+  const deny = () => { throw new StoreError('The finance role can only change costs, client amounts, billing and VAT/PAN numbers.', 403); };
+  for (const [what, v] of [['Server cost', next.cost], ...(next.clientLog || []).map(e => [e.client, e.price])]) if (!(Number(v || 0) >= 0 && Number(v || 0) < 1e12)) throw new StoreError(`${what}: the price must be a number, 0 or more.`);
+  for (const e of next.clientLog || []) {
+    if ([e.billedFrom, e.billedTo].some(d => d && !/^\d{4}-\d{2}-\d{2}$/.test(d))) throw new StoreError(`${e.client}: the billing dates are not valid.`);
+    if (e.billedFrom && e.billedTo && e.billedTo < e.billedFrom) throw new StoreError(`${e.client}: Billing end cannot be before Billing start.`);
+  }
+  const at = x => canon({ ...x, id: now.id }), c = at(now), n = at(next), w = at(was || now), out = { ...now };
+  for (const k of Object.keys({ ...c, ...n })) if (!['id', 'clientLog', ...FIN].includes(k) && !same(n[k], w[k])) deny();
+  const set = (to, from, old, k) => { if (same(from[k], old[k])) return; if (!same(to[k], old[k]) && !same(to[k], from[k])) throw new StoreError(CONFLICT, 409); to[k] = from[k]; };
+  for (const k of FIN) { out[k] = c[k]; set(out, n, w, k); }
+  const a = fullLog(w), b = fullLog(n), log = fullLog(c), key = e => JSON.stringify(FIXED.map(k => e[k])), nth = (L, i) => L.slice(0, i).filter(e => key(e) === key(L[i])).length;
+  if (a.length !== b.length || a.some((e, i) => key(e) !== key(b[i]))) deny();
+  let edited = false;
+  b.forEach((e, i) => {
+    if (FINLOG.every(k => same(e[k], a[i][k]))) return;
+    const r = log.filter(x => key(x) === key(e))[nth(a, i)]; if (!r) throw new StoreError(CONFLICT, 409);
+    FINLOG.forEach(k => set(r, e, a[i], k)); edited = true;
+  });
+  if (edited) out.clientLog = log;
+  return out;
+}
+
+module.exports = { SHEETS, NUM, assemble, flatten, StoreError, CONFLICT, merge, financeEdit };

@@ -1,0 +1,29 @@
+// Analytics > Billing: nothing is left out of the charts and the list, and the filters work
+const {chromium}=require('playwright-core');const [,,url,bin]=process.argv;
+const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+(async()=>{const b=await chromium.launch({executablePath:bin});try{
+const p=await b.newPage({viewport:{width:1440,height:1300},acceptDownloads:true});p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
+await p.goto(url);await p.locator('input').nth(0).fill('admin');await p.locator('input[type=password]').first().fill('scratch-pass-123');await p.keyboard.press('Enter');await p.waitForSelector('#rows tr');
+await p.locator('.tabs [data-tab=ana]').click();await p.locator('#subTabs [data-st=bill]').click();
+// more servers, clients and providers than any chart used to show, with every billing status
+await p.evaluate(()=>{const day=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10),K=[['Yes','',''],['Yes',day(14),''],['Yes',day(-20),''],['No','',''],['Free of cost','',''],['Paid by partner','',''],['Yes','','2026-03-01']];
+S=Array.from({length:40},(_,i)=>({id:'t'+i,name:'srv-'+String(i).padStart(2,'0'),status:'Active',type:i%2?'Shared':'Dedicated',provider:'Prov '+i%16,env:'Production',owner:'',created:'2026-01-01',clients:[],upgrades:[],history:[],backupPaths:[],clientApps:[],containers:[],clientLog:K.slice(0,1+i%7).map(([billing,billedTo,removed],j)=>({client:j?'Client '+i+'-'+j:'Shared <b>Co',billing,billedFrom:'2026-0'+(1+j)+'-01',billedTo,added:'2026-01-01',removed,vat:j===1?'V'+i:''}))}));render()});await p.waitForTimeout(400);
+const total=await p.evaluate(()=>S.flatMap(s=>s.clientLog).length),ch=id=>p.evaluate(id=>({n:CH[id].data.labels.length,sum:CH[id].data.datasets.flatMap(d=>d.data).reduce((a,b)=>a+b,0),sets:CH[id].data.datasets.map(d=>d.label)}),id),cnt=async()=>+(await p.locator('#abCount').innerText()).split(' ')[0],trs=()=>p.locator('#anBillBody tr[data-id]').count();
+let g=await ch('c_bsv');ok(g.n===40&&g.sum===total,`server chart shows all 40 servers and ${total} records (got ${g.n}, ${g.sum})`);ok(g.sets.includes('Paid by partner')&&g.sets.length===6,'bars split by every status, own wording included');
+g=await ch('c_bpr');ok(g.n===16&&g.sum===total,'provider chart shows all 16 providers');
+ok(await cnt()===total&&await trs()===25,'list counts every record, 25 per page');await p.evaluate(()=>{window.was=CH.c_bsv});await p.locator('#abPager [data-pg="1"]').click();ok(/Page 2/.test(await p.locator('#abPager').innerText()),'next page');ok(await p.evaluate(()=>window.was===CH.c_bsv),'paging leaves the charts alone');await p.waitForTimeout(1200);
+await p.screenshot({path:'15-anabill-all.png',fullPage:true});
+await p.selectOption('[data-ctl=c_bsv][data-p=by]','client');g=await ch('c_bsv');ok(g.n===1+total-40&&g.sum===total,'group by client shows every client');
+const box=(k,v)=>p.locator(`#bfMenus [data-k=${k}] input[value="${v}"]`),menu=k=>p.locator(`#bfMenus [data-k=${k}] summary`).click(),clear=()=>p.locator('#bfClr').click(),want=f=>p.evaluate(f);
+await menu('st');await box('st','Ended').check();const ended=await want('S.flatMap(s=>s.clientLog).filter(e=>billState(e)==="Ended").length');ok(await cnt()===ended&&(await ch('c_bsv')).sum===ended,'status filter applies to list and chart');ok(/Page 1|^$/.test((await p.locator('#abPager').innerText()).match(/Page \d+/)?.[0]||''),'a filter goes back to page 1');
+await box('st','Free').check();ok(await cnt()>ended,'several statuses together');await menu('st');await p.locator('#bfChips .fchip').first().click();ok(await p.locator('#bfChips .fchip').count()===1,'a chip removes one filter');await clear();ok(await cnt()===total,'clear billing filters');
+await menu('srv');await p.locator('#bfMenus [data-k=srv] [data-bfq]').fill('srv-06');ok(await p.locator('#bfMenus [data-k=srv] label:visible').count()===1,'find a server in the menu');await box('srv','t6').check();ok(await cnt()===7&&(await ch('c_bst')).n===6,'server filter');await menu('srv');await clear();
+await menu('cl');await box('cl','shared <b>co').check();ok(await cnt()===40,'client filter covers all its servers');await menu('cl');await clear();
+await p.locator('#bfDates summary').click();await p.selectOption('#bfEnd','due');ok(await cnt()===await want('S.flatMap(billRows).filter(r=>r.state==="Ended"||billSoon(r)).length'),'ended or ending in 30 days');await p.selectOption('#bfEnd','');
+await p.selectOption('#bfBy','billedFrom');await p.fill('#bfFrom','2026-02-01');await p.fill('#bfTo','2026-02-28');await p.locator('#bfTo').blur();ok(await cnt()===await want('S.flatMap(s=>s.clientLog).filter(e=>e.billedFrom==="2026-02-01").length'),'date range on billing start');await p.locator('#bfDates summary').click();await clear();
+await p.fill('#bfQ','v13');ok(await cnt()===1,'search by VAT/PAN');await p.fill('#bfQ','');await p.locator('[data-abk=left]').click();ok(/ended 20 days ago/.test(await p.locator('#anBillBody tr').first().innerText()),'sort by time left');
+const [d]=await Promise.all([p.waitForEvent('download'),p.locator('#abCsv').click()]);ok(require('fs').readFileSync(await d.path(),'utf8').split('\n').length===total+1,'CSV has every record');
+await p.locator('#fmenus [data-k=prov] summary').click();await p.locator('#fmenus [data-k=prov] input[value="Prov 3"]').check();ok((await ch('c_bpr')).n===1&&await cnt()===await want('S.filter(s=>s.provider==="Prov 3").flatMap(s=>s.clientLog).length'),'shared filters still apply');await p.locator('#fmenus [data-k=prov] summary').click();await p.locator('#afClr').click();
+await p.locator('#anBillBody tr[data-id]').first().click();ok(await p.locator('#dlg[open] h2').count()===1,'a row opens the server');await p.keyboard.press('Escape');
+ok(!errs.length,'no JavaScript errors '+errs.join('; '));
+}finally{await b.close()}})().catch(e=>{console.error(e.message.slice(0,500));process.exit(1)});

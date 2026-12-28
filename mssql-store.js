@@ -1,9 +1,7 @@
 // SQL Server storage: reads (and, if allowed, updates) existing tables laid out like the Excel sheets.
 // It never creates, alters, empties or drops tables. A save only touches the rows of the server being saved.
 const fs = require('fs'), path = require('path');
-const { SHEETS, NUM, assemble, flatten } = require('./schema');
-
-class StoreError extends Error { constructor(message, status = 400) { super(message); this.status = status; } } // message is safe to show to users
+const { SHEETS, NUM, assemble, flatten, StoreError, merge } = require('./schema');
 
 const norm = s => String(s).toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''); // "Client Apps", "client_apps", "ClientApps$" all match
 const q = n => '[' + String(n).replace(/]/g, ']]') + ']';
@@ -165,12 +163,9 @@ function createStore(c, sql = require('mssql')) {
       if (was) throw new StoreError('This server was deleted, renumbered or has no ID in SQL Server. Your change was not saved.', 409);
       if (!TEXT.includes(T.use.id.type)) throw new StoreError(`New servers cannot be added from the app, because the ID column in ${T.table} is ${T.use.id.type}, not text.`);
     }
-    const before = exists ? assemble(await rows(tx, map, id))[0] : null, same = (a, b) => JSON.stringify(a ?? '') === JSON.stringify(b ?? '');
+    const before = exists ? assemble(await rows(tx, map, id))[0] : null;
     if (before && !was) throw new StoreError('A server with this ID is already in SQL Server, so nothing was saved.', 409);
-    if (before) for (const k of Object.keys({ ...before, ...next })) {
-      if (k === 'id' || same(next[k], was[k])) { next[k] = before[k]; continue; }                             // not edited here
-      if (!same(before[k], was[k]) && !same(before[k], next[k])) throw new StoreError('Someone else changed this server at the same time. The latest version has been loaded, so please make your change again.', 409);
-    }
+    if (before) next = merge(before, next, was);
     const a = before && flatten(before), b = flatten(next), [, F] = SHEETS.servers, row = b.servers[0];
     if (!before) await insert(tx, T, F, row);
     else {

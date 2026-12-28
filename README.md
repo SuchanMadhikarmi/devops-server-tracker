@@ -14,6 +14,7 @@ Every login, password change, user change and server change is written to `data/
 ## Roles
 - **admin**: everything, including adding users, resetting passwords, disabling users and the activity log
 - **editor**: add, edit and delete servers, import, export
+- **finance**: sees everything, but can change only server costs, client amounts, billing status and dates, VAT/PAN numbers and exchange rates. Cannot add or delete servers or clients. This is checked by the app itself, not only hidden in the page
 - **viewer**: read only (can view, filter, see charts, export)
 
 Create users in the app: click your name at the bottom of the sidebar, then Manage users. New users get a temporary password and must change it at first sign in.
@@ -87,6 +88,9 @@ The Analytics tab has five sub-tabs and one filter bar that applies to everythin
 - **Open in Inventory** shows exactly the filtered servers (with a banner and a "Show all servers" button). **Export** saves the filtered servers (Excel in the plain HTML version, CSV in the login version). **Print report** prints the current view. Each chart has a **PNG** button.
 - **Inventory** and **Billing** show 25 rows per page with Previous and Next (or 50, 100, 200 or All). **Clients per server** shows 25 at a time. CSV exports always contain every row. Inventory also has Provider and Owner filters.
 
+## Apps and backups page
+**Apps and backups** in the sidebar lists every client application and backup path on all working servers, and the clients that have no backup path. Search by client, application, address, path or server; open or copy an address or path; export to CSV. In the server form and details, lists of more than six have their own search box.
+
 ## Docker containers (which clients are on which container and port)
 In the add/edit form, open **Docker containers** (it opens by itself when "How the clients are hosted" is Docker containers or Kubernetes):
 - One entry per container: **name**, **image or service** (e.g. mssql), **ports** as host:container (e.g. `14331:1433`, several separated by commas) and **clients on it** (separate with `;`, or pick from "Add a client").
@@ -98,6 +102,14 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 ## Server cost
 In the add/edit form, **Server cost** is **Not set**, **Free of cost**, **Billed** or your own wording with **+ Add your own**. Billed asks for a price, a currency and how it is charged (monthly, yearly or one time); with your own wording the price is optional. Typing only a number as your own cost makes it the price. The cost is shown in the server details, in the CSV and Excel exports, and as an optional **Cost** column in Inventory (View menu).
 
+## Profit and loss
+- **What a client pays:** in the add/edit form, each client has an **amount**, a currency and how often it is paid (monthly, yearly or one time), next to its billing status. The server's own cost is under **Cost and profit**, where the result is worked out while you type.
+- **Profit = what clients pay - what the server costs**, per month. A yearly amount counts as one twelfth. One-time amounts are shown but are not part of the monthly figures.
+- Only clients set to **Billed**, whose billing has started and not ended, are counted. A server is **Incomplete** until its cost is entered (or set to Free of cost), and billed clients without an amount are pointed out.
+- **Profit and loss** in the sidebar lists every server with totals, filters, sorting and CSV export. The server details show the same figures, Inventory has an optional **Profit or loss** column, and a server whose clients pay less than it costs appears under Needs attention.
+- **Exchange rates** (on that page) are needed when a server is paid in one currency and its clients pay in another, and for totals. They are typed in by hand and stored in `data/finance.json`; they are never fetched from the internet.
+- **Spare capacity** on Inventory names each server with unused cores, RAM or storage. **Saves per month** is an estimate: the average unused share of the three, times the server's monthly cost.
+
 Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing Cycle. Existing Excel files get them at the next save.
 
 ## Clients on a server: dates and billing
@@ -105,7 +117,7 @@ Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing 
 - Each client has **Added on**, **Removed on**, **Billing** (**Billed**, **Not billed**, **Free of cost**, or your own wording with **+ Add your own**), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
 - **VAT/PAN number** is typed under the client's name in the form, or in its column on the Billing page (press Enter to save, Escape to cancel). It belongs to the client, so a change is saved on every server that client is on. Any text up to 40 characters is accepted; the number is not checked.
 - Clients that were there before this feature have empty dates until you fill them in.
-- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To, VAT/PAN Number.
+- Excel sheet **Client Billing**: Server ID, Server Name, Client, Added On, Removed On, Billing (Yes, No, Free of cost or your own wording), Billed From, Billed To, VAT/PAN Number, Price, Currency, Billing Cycle.
 
 ## Hosting providers
 Pick **+ Add new provider** in the Hosting provider list to type your own. It stays in the list while a server uses it.
@@ -121,7 +133,7 @@ The app can work directly on existing SQL Server tables that have the same layou
 - Names are matched without regard to capitals, spaces or underscores (`Client Apps`, `client_apps` and `ClientApps` are the same). For other names use `"tables": { "Servers": "tbl_hosts" }` and `"columns": { "Servers": { "Hostname": "FQDN" } }`, with the Excel names on the left.
 - Named instance: `"server": "HOST\\SQLEXPRESS"`. Internal server with its own certificate: `"trustServerCertificate": true`.
 - The password can come from the `MSSQL_PASSWORD` environment variable instead of the file.
-- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. The Client Billing table needs a VAT/PAN Number column (text) in the same way. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
+- Server cost needs four more columns in the Servers table: Cost Type (text), Price (decimal), Currency (text) and Billing Cycle (text). Without them everything else works, but saving a cost is refused with a message. The Client Billing table needs VAT/PAN Number (text), Price (decimal), Currency (text) and Billing Cycle (text) in the same way. Free of cost and your own client billing wording need Billing to be a text column, not a yes/no (bit) column.
 - The app never creates, changes or drops tables. A save only touches that server's rows, and is undone completely if any part fails.
 - Rows in the related tables are replaced when they are edited, so if such a table has extra columns the app does not know, that edit is refused rather than losing data.
 - Nothing is copied between Excel and SQL Server. The daily Excel backup and JSON import apply to Excel only, so back up the database yourself. Users and the activity log stay in the `data` folder.
@@ -129,7 +141,11 @@ The app can work directly on existing SQL Server tables that have the same layou
 ## Billing page
 **Billing** in the sidebar lists every server and client record (including servers with no clients, and names found on containers, app links or backup paths that are **Not set up** in the client list), with status buttons, search, filters (including shared or dedicated servers), sorting and CSV export. VAT/PAN numbers can be searched, and edited in the table for clients in a server's client list. **Ending soon** means the billing end date is within 30 days.
 
-**Analytics > Billing** shows billing status, clients by server and provider, end dates by month and what has ended or ends within 30 days. It follows the Analytics filters.
+**Analytics > Billing** shows every billing record, in charts and in a list. It follows the Analytics filters and adds its own:
+- **Filters:** search (client, server or VAT/PAN), **Billing status**, **Server** and **Client** (choose as many as you like), and **Dates** (ended or ending soon, no end date, or a date range on billing start, billing end, added or removed). They apply to the figures, the charts and the list.
+- **Billing by ...** has one bar for every server, client, provider, type, environment, owner or location, split by billing status. Scroll the chart to see all of them; click a bar to filter.
+- **By month** counts billing end, billing start, added or removed dates.
+- **All billing records** can be sorted by any column, and **Export CSV** saves every record that matches the filters.
 
 ## Inactive servers
 Servers with status **Not working** or **Decommissioned** are listed under **Inactive servers**, not in Inventory.

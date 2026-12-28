@@ -10,12 +10,13 @@
   document.body.append(cmd);
   const box = cmd.querySelector('input'), list = cmd.querySelector('#cmdList'); let hits = [], at = 0;
   function find() {
-    const t = box.value.trim().toLowerCase(), has = (...v) => v.some(x => String(x || '').toLowerCase().includes(t)), canEdit = document.body.dataset.role !== 'viewer';
-    const pages = [['Inventory', 'inv'], ['Inactive servers', 'off'], ['Billing', 'bill'], ['Analytics', 'ana']].filter(([n]) => has(n)).map(([n, k]) => ({ n, d: 'Page', f: () => go(k) }));
+    const t = box.value.trim().toLowerCase(), has = (...v) => v.some(x => String(x || '').toLowerCase().includes(t)), canEdit = !['viewer', 'finance'].includes(document.body.dataset.role);
+    const pages = [['Inventory', 'inv'], ['Inactive servers', 'off'], ['Billing', 'bill'], ['Profit and loss', 'pl'], ['Apps and backups', 'apps'], ['Analytics', 'ana']].filter(([n]) => has(n)).map(([n, k]) => ({ n, d: 'Page', f: () => go(k) }));
     if (canEdit && has('Add server')) pages.push({ n: 'Add server', d: 'Action', f: () => form() });
     const servers = S.filter(s => has(s.name, s.ip, s.host)).map(s => ({ n: s.name, d: [s.ip, isOff(s) ? s.status : ''].filter(Boolean).join(', '), f: () => detail(s.id) }));
     const clients = !t ? [] : S.flatMap(s => [...logOf(s).filter(e => !e.removed).map(e => e.client), ...otherNames(s)].filter(c => has(c)).map(c => ({ n: c, d: 'Client on ' + s.name, f: () => detail(s.id) })));
-    hits = (t ? [...servers, ...clients, ...pages] : [...pages, ...servers]).slice(0, 40); at = 0; draw();
+    const apps = !t ? [] : S.flatMap(s => (s.clientApps || []).filter(a => has(a.name, a.url)).map(a => ({ n: a.name || a.url, d: `Application, ${[a.client, s.name].filter(Boolean).join(', ')}`, f: () => detail(s.id) })));
+    hits = (t ? [...servers, ...clients, ...apps, ...pages] : [...pages, ...servers]).slice(0, 40); at = 0; draw();
   }
   function draw() {
     list.innerHTML = hits.map((h, i) => `<button type="button" tabindex="-1" class="${i === at ? 'on' : ''}" data-i="${i}">${esc(h.n)}<small>${esc(h.d)}</small></button>`).join('') || '<p>Nothing matches. Try part of a name or IP address.</p>';
@@ -41,7 +42,7 @@
   }).observe(mode, { childList: true, characterData: true, subtree: true });
 
   // ---- section tabs at the top of the drawer, following the scroll position
-  const SHORT = { 'Docker containers': 'Containers', 'Backup paths per client': 'Backups', 'Backup paths': 'Backups', 'Actual capacity vs specs added': 'Capacity', 'Removal and notes': 'Removal', 'Clients and billing': 'Clients', 'Client applications': 'Apps', 'Upgrade history': 'Upgrades', 'Specs added as clients grew': 'Growth', 'Specs added over time': 'Growth' };
+  const SHORT = { 'Docker containers': 'Containers', 'Backup paths per client': 'Backups', 'Backup paths': 'Backups', 'Actual capacity vs specs added': 'Capacity', 'Removal and notes': 'Removal', 'Clients and billing': 'Clients', 'Client applications': 'Apps', 'Profit and loss': 'Profit', 'Cost and profit': 'Cost', 'Upgrade history': 'Upgrades', 'Specs added as clients grew': 'Growth', 'Specs added over time': 'Growth' };
   let spy = null;
   new MutationObserver(() => {
     const head = dlg.querySelector('.dh'), body = dlg.querySelector('.db'); if (head?.querySelector('.secnav')) return; spy = null; dlg.scrollTop = 0;
@@ -70,7 +71,7 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); cmd.open ? cmd.close() : openCmd(); return; }
     if (e.key === 'Escape') document.querySelectorAll('.colmenu[open], .fdd[open], .acct[open]').forEach(d => { d.open = false; });
     if (e.key !== '/' || dlg.open || cmd.open || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName)) return;
-    const f = [q('#q'), q('#bq')].find(i => i.offsetParent); if (f) { e.preventDefault(); f.focus(); }
+    const f = [q('#q'), q('#bq'), q('#plQ'), q('#apQ')].find(i => i.offsetParent); if (f) { e.preventDefault(); f.focus(); }
   });
   q('#theme').addEventListener('click', () => { try { localStorage.setItem('trk-theme', document.documentElement.dataset.theme); } catch {} });
 })();

@@ -5,7 +5,7 @@
 // Each suite gets its own temporary copy of the app with the demo data, so data/ is never touched. Suites run one at a time to save memory.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), ExcelJS = require('exceljs'), { SHEETS } = require('../schema');
-const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'billing-type', 'ui', 'saving', 'cost', 'vat', 'paging'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
+const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'analytics-billing-filters', 'billing-type', 'ui', 'saving', 'cost', 'vat', 'paging', 'roles-api', 'profit', 'finance'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
 const args = process.argv.slice(2), pick = args.filter(a => !a.startsWith('--')), want = n => !pick.length || pick.includes(n);
 const unknown = pick.filter(n => ![...SHARED, ...SQL_ONLY].includes(n)); if (unknown.length) { console.error(`Unknown: ${unknown}. Suites: ${[...SHARED, ...SQL_ONLY].join(', ')}`); process.exit(1); }
 const jobs = [];

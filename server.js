@@ -1,6 +1,6 @@
 // DevOps Server Tracker: server inventory (stored in Excel or SQL Server) with user login, roles and an activity log
 const express = require('express'), ExcelJS = require('exceljs'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { SHEETS, assemble, flatten } = require('./schema'), mssql = require('./mssql-store');
+const { SHEETS, assemble, flatten, StoreError, merge, financeEdit } = require('./schema'), mssql = require('./mssql-store');
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch {}
 const rawPort = String(process.env.PORT || cfg.port || 3000).trim().toLowerCase(); // PORT setting beats config.json
 const PORT = rawPort === 'auto' ? 0 : Number(rawPort);                              // 0 = let the system pick any free port
@@ -60,7 +60,7 @@ let queue = Promise.resolve(); // serialise all file access
 const lock = fn => { const r = queue.then(fn); queue = r.catch(() => {}); return r; };
 
 // ---------- users, sessions, roles ----------
-const ROLES = ['admin', 'editor', 'viewer']; // admin: everything | editor: change servers | viewer: read only
+const ROLES = ['admin', 'editor', 'finance', 'viewer']; // admin: everything | editor: change servers | finance: see everything, change only money and billing (financeEdit in schema.js) | viewer: read only
 const hashPw = (pw, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') });
 const checkPw = (pw, u) => { const a = crypto.scryptSync(pw, u.salt, 64), b = Buffer.from(u.hash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 fs.mkdirSync(DIR, { recursive: true });
@@ -166,21 +166,34 @@ app.get('/api/audit', need('admin'), (req, res) => {
 // ---------- server data ----------
 const fileProblem = e => ['EACCES', 'EPERM', 'EROFS'].includes(e.code) ? `The app is not allowed to use ${e.dest || e.path || DIR}. ${process.platform === 'win32' ? 'Close it if it is open in Excel, and check' : 'Check'} that the account running the app can write to the folder ${DIR}.`
   : e.code === 'EBUSY' ? 'The Excel file is in use. Close it if it is open in Excel.' : e.code === 'ENOSPC' ? 'The disk is full.' : '';
-const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof mssql.StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: fileProblem(e) || 'Server error' }); });
+const h = fn => (req, res) => lock(() => fn(req, res)).catch(e => { if (e instanceof StoreError) return res.status(e.status).json({ error: e.message }); console.error(e); res.status(500).json({ error: fileProblem(e) || 'Server error' }); });
 app.use('/api/servers', (req, res, next) => { // so a refused or failed save can be traced in the app log
   if (req.method !== 'GET') res.on('finish', () => { if (res.statusCode >= 400) console.error(new Date().toISOString(), 'save not accepted:', req.method, req.originalUrl, res.statusCode); });
   next();
 });
 const short = v => { const s = typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); return s.length > 80 ? s.slice(0, 77) + '...' : s; };
 app.get('/api/servers', need(), h(async (req, res) => res.json(await read())));
-const changes = (o, s) => Object.keys({ ...o, ...s }).filter(k => k !== 'id' && JSON.stringify(o[k] ?? '') !== JSON.stringify(s[k] ?? '')).slice(0, 12).map(k => ({ field: k, from: short(o[k]), to: short(s[k]) }));
-app.put('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
-  const { _was, ...body } = req.body || {}, s = { ...body, id: req.params.id }; // _was: the server as the browser last loaded it (SQL Server only)
+const diff = (a, b) => Object.keys({ ...a, ...b }).filter(k => k !== 'id' && JSON.stringify(a[k] || '') !== JSON.stringify(b[k] || ''));
+const changes = (o, s) => diff(o, s).flatMap(k => {
+  const a = o[k] || [], b = s[k] || [];
+  if (k === 'clientLog' && a.length === b.length && a.every((e, i) => e.client === b[i].client)) return a.flatMap((e, i) => diff(e, b[i]).map(f => ({ field: `${e.client}, ${f}`, from: short(e[f]), to: short(b[i][f]) }))); // name the client and the amount
+  return [{ field: k, from: short(o[k]), to: short(s[k]) }];
+}).slice(0, 12);
+app.put('/api/servers/:id', need('admin', 'editor', 'finance'), h(async (req, res) => {
+  const { _was, ...body } = req.body || {}, id = req.params.id; let s = { ...body, id }; // _was: the server as the browser last loaded it
   const log = (o, n) => { if (!o) return audit(req.user.username, 'server-added', { server: n.name }); const ch = changes(o, n); if (ch.length) audit(req.user.username, 'server-updated', { server: n.name, changes: ch }); };
-  if (SQL) { const { before, after } = await SQL.save(s.id, s, _was); log(before, after); return res.json({ ok: 1 }); }
-  const l = await read(), i = l.findIndex(x => x.id === s.id);
-  log(l[i], s); if (i < 0) l.push(s); else l[i] = s;
-  await write(l); res.json({ ok: 1 });
+  const gone = () => new StoreError('This server was deleted meanwhile. Your change was not saved.', 409);
+  let l = null, i = -1, was = _was;
+  if (!SQL || req.user.role === 'finance') { l = await read(); i = l.findIndex(x => x.id === id); }
+  if (req.user.role === 'finance') {
+    if (i < 0) throw _was ? gone() : new StoreError('The finance role cannot add servers.', 403);
+    s = financeEdit(l[i], s, _was); was = l[i];
+  }
+  if (SQL) { const { before, after } = await SQL.save(id, s, was); log(before, after); return res.json({ ok: 1 }); }
+  if (i < 0 && _was) throw gone();
+  if (i >= 0 && _was && req.user.role !== 'finance') s = merge(l[i], s, _was);
+  const before = l[i]; if (i < 0) l.push(s); else l[i] = s;
+  await write(l); log(before, s); res.json({ ok: 1 });
 }));
 app.delete('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
   let g; if (SQL) g = await SQL.remove(req.params.id);
@@ -190,6 +203,16 @@ app.delete('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
 app.get('/api/export.xlsx', need(), h(async (req, res) => { audit(req.user.username, 'excel-downloaded');
   if (SQL) { const wb = workbook(await read()); res.attachment('servers.xlsx'); return res.send(Buffer.from(await wb.xlsx.writeBuffer())); }
   if (!fs.existsSync(FILE)) await write([]); res.download(FILE, 'servers.xlsx');
+}));
+
+// ---------- exchange rates, so costs and income in different currencies can be compared ----------
+const FXF = path.join(DIR, 'finance.json'), FX0 = { base: 'NPR', rates: {} }, CUR = /^[A-Z]{3}$/;
+app.get('/api/finance', need(), (req, res) => { let f = FX0; try { f = { ...FX0, ...JSON.parse(fs.readFileSync(FXF, 'utf8')) }; } catch {} res.json(f); });
+app.put('/api/finance', need('admin', 'editor', 'finance'), h(async (req, res) => {
+  const { base, rates } = req.body || {}, R = Object.entries(rates && typeof rates === 'object' ? rates : {});
+  if (!CUR.test(base) || R.length > 40 || R.some(([k, v]) => !CUR.test(k) || k === base || typeof v !== 'number' || !(v > 0 && v < 1e9))) return res.status(400).json({ error: 'Each exchange rate must be a number above 0.' });
+  const f = { base, rates: Object.fromEntries(R) }; fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF);
+  audit(req.user.username, 'exchange-rates-changed', { target: [base, ...R.map(([k, v]) => `1 ${k} = ${v}`)].join(', ') }); res.json({ ok: 1 });
 }));
 
 // ---------- logo (anyone can see it, only admins can change it) ----------
