@@ -1,6 +1,6 @@
 // DevOps Server Tracker: server inventory (stored in Excel or SQL Server) with user login, roles and an activity log
 const express = require('express'), ExcelJS = require('exceljs'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { SHEETS, assemble, flatten, StoreError, merge, financeEdit } = require('./schema'), mssql = require('./mssql-store');
+const { SHEETS, assemble, flatten, StoreError, merge, financeEdit, detailEdit, hideMoney } = require('./schema'), mssql = require('./mssql-store');
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch {}
 const rawPort = String(process.env.PORT || cfg.port || 3000).trim().toLowerCase(); // PORT setting beats config.json
 const PORT = rawPort === 'auto' ? 0 : Number(rawPort);                              // 0 = let the system pick any free port
@@ -60,7 +60,18 @@ let queue = Promise.resolve(); // serialise all file access
 const lock = fn => { const r = queue.then(fn); queue = r.catch(() => {}); return r; };
 
 // ---------- users, sessions, roles ----------
-const ROLES = ['admin', 'editor', 'finance', 'viewer']; // admin: everything | editor: change servers | finance: see everything, change only money and billing (financeEdit in schema.js) | viewer: read only
+// What a role may do. The admin role can always do everything, and only it manages users, roles and the logo.
+// see: costs, billing and profit | export: download data | add, edit, delete: servers | money: change costs and billing | rates: price list and exchange rates | audit: activity log
+const PERMS = ['see', 'export', 'add', 'edit', 'delete', 'money', 'rates', 'audit'];
+const ROLES0 = {
+  editor: { label: 'Editor', can: ['see', 'export', 'add', 'edit', 'delete', 'money'] },
+  finance: { label: 'Finance', can: ['see', 'export', 'money', 'rates'] },
+  viewer: { label: 'Viewer', can: ['see', 'export'] },
+};
+const ROLEF = path.join(DIR, 'roles.json');
+let roles = { ...ROLES0 }; if (fs.existsSync(ROLEF)) try { roles = { ...ROLES0, ...JSON.parse(fs.readFileSync(ROLEF, 'utf8')) }; } catch (e) { console.error(`${ROLEF} cannot be read: ${e.message}. Correct or delete it.`); process.exit(1); }
+const isRole = r => r === 'admin' || Object.hasOwn(roles, r);
+const canOf = r => r === 'admin' ? PERMS : Object.hasOwn(roles, r) ? PERMS.filter(p => (roles[r].can || []).includes(p)) : [];
 const hashPw = (pw, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') });
 const checkPw = (pw, u) => { const a = crypto.scryptSync(pw, u.salt, 64), b = Buffer.from(u.hash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 fs.mkdirSync(DIR, { recursive: true });
@@ -80,7 +91,7 @@ function sess(req) {
   if (s.exp < Date.now()) { sessions.delete(t); return null; }
   const u = users.find(x => x.username === s.username);
   if (!u || u.disabled) { sessions.delete(t); return null; }
-  return { username: u.username, name: u.name, role: u.role, mustChange: !!u.mustChange, token: t };
+  return { username: u.username, name: u.name, role: u.role, can: canOf(u.role), mustChange: !!u.mustChange, token: t };
 }
 const need = (...roles) => (req, res, next) => {
   const s = sess(req);
@@ -88,6 +99,7 @@ const need = (...roles) => (req, res, next) => {
   if (roles.length && !roles.includes(s.role)) return res.status(403).json({ error: 'Your role does not allow this.' });
   req.user = s; next();
 };
+const allow = (...any) => [need(), (req, res, next) => any.some(p => req.user.can.includes(p)) ? next() : res.status(403).json({ error: 'Your role does not allow this.' })];
 const audit = (user, action, extra = {}) => fs.appendFile(AUDIT, JSON.stringify({ t: new Date().toISOString(), user, action, ...extra }) + '\n', () => {});
 
 const app = express();
@@ -120,7 +132,7 @@ app.post('/api/login', (req, res) => {
   audit(u.username, 'login', { ip: req.ip }); res.json({ ok: 1 });
 });
 app.post('/api/logout', (req, res) => { const t = cookie(req, 'sid'); if (t) sessions.delete(t); res.set('Set-Cookie', 'sid=; Max-Age=0; Path=/'); res.json({ ok: 1 }); });
-app.get('/api/me', need(), (req, res) => { const { username, name, role, mustChange } = req.user; res.json({ username, name, role, mustChange, storage: SQL ? 'mssql' : 'excel', readOnly: !!SQL?.readOnly }); });
+app.get('/api/me', need(), (req, res) => { const { username, name, role, mustChange } = req.user, can = req.user.can.filter(p => !SQL?.readOnly || ['see', 'export', 'rates', 'audit'].includes(p)); res.json({ username, name, role, label: role === 'admin' ? 'Admin' : roles[role]?.label || role, can, mustChange, storage: SQL ? 'mssql' : 'excel', readOnly: !!SQL?.readOnly }); });
 app.post('/api/password', need(), (req, res) => {
   const { oldPassword = '', newPassword = '' } = req.body || {}, u = users.find(x => x.username === req.user.username);
   if (!checkPw(String(oldPassword), u)) return res.status(400).json({ error: 'Current password is wrong.' });
@@ -137,14 +149,14 @@ app.post('/api/users', need('admin'), (req, res) => {
   const { username = '', name = '', role = 'viewer', password = '' } = req.body || {};
   if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) return res.status(400).json({ error: 'Username: 3 to 32 letters, numbers, dot, dash or underscore.' });
   if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) return res.status(400).json({ error: 'That username already exists.' });
-  if (!ROLES.includes(role) || String(password).length < 10) return res.status(400).json({ error: 'Choose a role and a password of at least 10 characters.' });
+  if (!isRole(role) || String(password).length < 10) return res.status(400).json({ error: 'Choose a role and a password of at least 10 characters.' });
   users.push({ username, name: String(name).slice(0, 60), role, ...hashPw(String(password)), mustChange: true }); saveUsers();
   audit(req.user.username, 'user-created', { target: username, role }); res.json({ ok: 1 });
 });
 app.put('/api/users/:u', need('admin'), (req, res) => {
   const u = users.find(x => x.username === req.params.u); if (!u) return res.sendStatus(404);
   const { name, role, disabled, password } = req.body || {}, was = { ...u };
-  if (role !== undefined) { if (!ROLES.includes(role)) return res.sendStatus(400); u.role = role; }
+  if (role !== undefined) { if (!isRole(role)) return res.status(400).json({ error: 'That role does not exist.' }); u.role = role; }
   if (disabled !== undefined) u.disabled = !!disabled;
   if (name !== undefined) u.name = String(name).slice(0, 60);
   if (password) { if (String(password).length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' }); Object.assign(u, hashPw(String(password)), { mustChange: true }); }
@@ -158,9 +170,33 @@ app.delete('/api/users/:u', need('admin'), (req, res) => {
   if (!admins()) { users.splice(i, 0, u); return res.status(400).json({ error: 'There must be at least one active admin.' }); }
   saveUsers(); audit(req.user.username, 'user-deleted', { target: u.username }); res.json({ ok: 1 });
 });
-app.get('/api/audit', need('admin'), (req, res) => {
+app.get('/api/roles', need('admin'), (req, res) => res.json(Object.entries(roles).map(([id, r]) => ({ id, label: r.label, can: canOf(id), builtin: Object.hasOwn(ROLES0, id), users: users.filter(u => u.role === id).length }))));
+app.put('/api/roles', need('admin'), (req, res) => { // the whole list: [{ id (empty for a new role), label, can }]
+  const bad = error => res.status(400).json({ error }), L = req.body?.roles, next = {}, names = new Set(['admin', 'administrator']);
+  if (!Array.isArray(L) || L.length > 30) return bad('Send the list of roles.');
+  for (const x of L) {
+    const label = String(x?.label ?? '').trim(), low = label.toLowerCase();
+    if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]{1,29}$/u.test(label)) return bad('A role name needs 2 to 30 letters or numbers.');
+    if (names.has(low)) return bad(`There is already a role called ${label}.`); names.add(low);
+    if (!Array.isArray(x.can) || x.can.some(p => !PERMS.includes(p))) return bad(`${label}: unknown permission.`);
+    let id = x.id; if (id) { if (!Object.hasOwn(roles, id)) return bad(`${label}: this role no longer exists.`); }
+    else do id = 'r' + crypto.randomBytes(4).toString('hex'); while (isRole(id));
+    if (Object.hasOwn(next, id)) return bad('Each role can only be listed once.');
+    const can = new Set(x.can); if (can.has('money') || can.has('rates')) can.add('see'); // nobody can change what they cannot see
+    next[id] = { label, can: PERMS.filter(p => can.has(p)) };
+  }
+  for (const [id, r] of Object.entries(roles)) if (!Object.hasOwn(next, id)) {
+    if (Object.hasOwn(ROLES0, id)) return bad(`The role ${r.label} cannot be deleted.`);
+    const n = users.filter(u => u.role === id).length; if (n) return bad(`${n} ${n === 1 ? 'user has' : 'users have'} the role ${r.label}. Give them another role first.`);
+  }
+  const was = roles; fs.writeFileSync(ROLEF + '.tmp', JSON.stringify(next, null, 2)); fs.renameSync(ROLEF + '.tmp', ROLEF); roles = next;
+  const list = r => r ? `${r.label}: ${r.can.join(', ') || 'nothing'}` : 'none';
+  const ch = [...new Set([...Object.keys(was), ...Object.keys(next)])].filter(id => list(was[id]) !== list(next[id])).map(id => ({ field: 'role', from: list(was[id]), to: list(next[id]) }));
+  if (ch.length) audit(req.user.username, 'roles-changed', { changes: ch }); res.json({ ok: 1 });
+});
+app.get('/api/audit', allow('audit'), (req, res) => {
   let t = ''; try { t = fs.readFileSync(AUDIT, 'utf8'); } catch {}
-  res.json(t.trim().split('\n').filter(Boolean).slice(-300).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean));
+  res.json(t.trim().split('\n').filter(Boolean).slice(-300).reverse().map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).map(a => { if (!req.user.can.includes('see')) delete a.changes; return a; })); // the changes name amounts
 });
 
 // ---------- server data ----------
@@ -172,47 +208,65 @@ app.use('/api/servers', (req, res, next) => { // so a refused or failed save can
   next();
 });
 const short = v => { const s = typeof v === 'object' ? JSON.stringify(v) : String(v ?? ''); return s.length > 80 ? s.slice(0, 77) + '...' : s; };
-app.get('/api/servers', need(), h(async (req, res) => res.json(await read())));
+const shown = (req, l) => req.user.can.includes('see') ? l : l.map(hideMoney);
+app.get('/api/servers', need(), h(async (req, res) => res.json(shown(req, await read()))));
 const diff = (a, b) => Object.keys({ ...a, ...b }).filter(k => k !== 'id' && JSON.stringify(a[k] || '') !== JSON.stringify(b[k] || ''));
 const changes = (o, s) => diff(o, s).flatMap(k => {
   const a = o[k] || [], b = s[k] || [];
   if (k === 'clientLog' && a.length === b.length && a.every((e, i) => e.client === b[i].client)) return a.flatMap((e, i) => diff(e, b[i]).map(f => ({ field: `${e.client}, ${f}`, from: short(e[f]), to: short(b[i][f]) }))); // name the client and the amount
   return [{ field: k, from: short(o[k]), to: short(s[k]) }];
 }).slice(0, 12);
-app.put('/api/servers/:id', need('admin', 'editor', 'finance'), h(async (req, res) => {
-  const { _was, ...body } = req.body || {}, id = req.params.id; let s = { ...body, id }; // _was: the server as the browser last loaded it
+app.put('/api/servers/:id', allow('add', 'edit', 'money'), h(async (req, res) => {
+  const { _was, ...body } = req.body || {}, id = req.params.id, may = p => req.user.can.includes(p); let s = { ...body, id }; // _was: the server as the browser last loaded it
   const log = (o, n) => { if (!o) return audit(req.user.username, 'server-added', { server: n.name }); const ch = changes(o, n); if (ch.length) audit(req.user.username, 'server-updated', { server: n.name, changes: ch }); };
-  const gone = () => new StoreError('This server was deleted meanwhile. Your change was not saved.', 409);
+  const full = may('add') && may('edit') && may('money'), deny = t => new StoreError(t, 403);
   let l = null, i = -1, was = _was;
-  if (!SQL || req.user.role === 'finance') { l = await read(); i = l.findIndex(x => x.id === id); }
-  if (req.user.role === 'finance') {
-    if (i < 0) throw _was ? gone() : new StoreError('The finance role cannot add servers.', 403);
-    s = financeEdit(l[i], s, _was); was = l[i];
-  }
+  if (!SQL || !full) { l = await read(); i = l.findIndex(x => x.id === id); }
+  if (l && i < 0) {
+    if (_was) throw new StoreError('This server was deleted meanwhile. Your change was not saved.', 409);
+    if (!may('add')) throw deny('Your role cannot add servers.');
+    if (!may('money')) s = hideMoney(s);
+  } else if (l && !full) {
+    if (!may('edit') && !may('money')) throw deny('Your role cannot change servers.');
+    if (!may('edit')) s = financeEdit(l[i], s, _was);
+    else if (!may('money')) s = detailEdit(l[i], s, _was || (may('see') ? l[i] : hideMoney(l[i])));
+    else if (_was) s = merge(l[i], s, _was);
+    was = l[i];
+  } else if (l && _was) s = merge(l[i], s, _was);
   if (SQL) { const { before, after } = await SQL.save(id, s, was); log(before, after); return res.json({ ok: 1 }); }
-  if (i < 0 && _was) throw gone();
-  if (i >= 0 && _was && req.user.role !== 'finance') s = merge(l[i], s, _was);
   const before = l[i]; if (i < 0) l.push(s); else l[i] = s;
   await write(l); log(before, s); res.json({ ok: 1 });
 }));
-app.delete('/api/servers/:id', need('admin', 'editor'), h(async (req, res) => {
+app.delete('/api/servers/:id', allow('delete'), h(async (req, res) => {
   let g; if (SQL) g = await SQL.remove(req.params.id);
   else { const l = await read(); g = l.find(x => x.id === req.params.id); await write(l.filter(x => x.id !== req.params.id)); }
   if (g) audit(req.user.username, 'server-deleted', { server: g.name }); res.json({ ok: 1 });
 }));
-app.get('/api/export.xlsx', need(), h(async (req, res) => { audit(req.user.username, 'excel-downloaded');
-  if (SQL) { const wb = workbook(await read()); res.attachment('servers.xlsx'); return res.send(Buffer.from(await wb.xlsx.writeBuffer())); }
+app.get('/api/export.xlsx', allow('export'), h(async (req, res) => { audit(req.user.username, 'excel-downloaded');
+  if (SQL || !req.user.can.includes('see')) { const wb = workbook(shown(req, await read())); res.attachment('servers.xlsx'); return res.send(Buffer.from(await wb.xlsx.writeBuffer())); }
   if (!fs.existsSync(FILE)) await write([]); res.download(FILE, 'servers.xlsx');
 }));
 
-// ---------- exchange rates, so costs and income in different currencies can be compared ----------
-const FXF = path.join(DIR, 'finance.json'), FX0 = { base: 'NPR', rates: {} }, CUR = /^[A-Z]{3}$/;
-app.get('/api/finance', need(), (req, res) => { let f = FX0; try { f = { ...FX0, ...JSON.parse(fs.readFileSync(FXF, 'utf8')) }; } catch {} res.json(f); });
-app.put('/api/finance', need('admin', 'editor', 'finance'), h(async (req, res) => {
-  const { base, rates } = req.body || {}, R = Object.entries(rates && typeof rates === 'object' ? rates : {});
-  if (!CUR.test(base) || R.length > 40 || R.some(([k, v]) => !CUR.test(k) || k === base || typeof v !== 'number' || !(v > 0 && v < 1e9))) return res.status(400).json({ error: 'Each exchange rate must be a number above 0.' });
-  const f = { base, rates: Object.fromEntries(R) }; fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF);
-  audit(req.user.username, 'exchange-rates-changed', { target: [base, ...R.map(([k, v]) => `1 ${k} = ${v}`)].join(', ') }); res.json({ ok: 1 });
+// ---------- exchange rates (to compare currencies) and the price list (cost per core, GB of RAM and GB of storage) ----------
+const FXF = path.join(DIR, 'finance.json'), FX0 = { base: 'NPR', rates: {}, unit: { currency: 'NPR', per: [] } }, CUR = /^[A-Z]{3}$/;
+const readFx = () => { try { return { ...FX0, ...JSON.parse(fs.readFileSync(FXF, 'utf8')) }; } catch { return FX0; } };
+app.get('/api/finance', need(), (req, res) => res.json(req.user.can.includes('see') ? readFx() : FX0));
+app.put('/api/finance', allow('rates'), h(async (req, res) => { // { base, rates } or { unit }, or both
+  const { base, rates, unit } = req.body || {}, f = { ...readFx() }, bad = error => res.status(400).json({ error });
+  if (base !== undefined || rates !== undefined || !unit) {
+    const R = Object.entries(rates && typeof rates === 'object' ? rates : {});
+    if (!CUR.test(base) || R.length > 40 || R.some(([k, v]) => !CUR.test(k) || k === base || typeof v !== 'number' || !(v > 0 && v < 1e9))) return bad('Each exchange rate must be a number above 0.');
+    Object.assign(f, { base, rates: Object.fromEntries(R) });
+  }
+  if (unit) { // per: [{ provider ('' = every other provider), core, ram, disk }], a price or null, all per month
+    const P = unit.per, price = v => v === null || (typeof v === 'number' && v >= 0 && v < 1e9);
+    if (!CUR.test(unit.currency) || !Array.isArray(P) || P.length > 100 || P.some(x => !x || typeof x.provider !== 'string' || x.provider.length > 80 || ![x.core, x.ram, x.disk].every(price)) || new Set(P.map(x => x.provider)).size !== P.length) return bad('Each price must be a number, 0 or more.');
+    f.unit = { currency: unit.currency, per: P.map(({ provider, core, ram, disk }) => ({ provider, core, ram, disk })) };
+  }
+  fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF);
+  if (base) audit(req.user.username, 'exchange-rates-changed', { target: [f.base, ...Object.entries(f.rates).map(([k, v]) => `1 ${k} = ${v}`)].join(', ') });
+  if (unit) audit(req.user.username, 'price-list-changed', { target: f.unit.per.map(x => `${x.provider || 'All'}: core ${x.core ?? '-'}, RAM ${x.ram ?? '-'}, storage ${x.disk ?? '-'} ${f.unit.currency}`).join('; ') });
+  res.json({ ok: 1 });
 }));
 
 // ---------- logo (anyone can see it, only admins can change it) ----------

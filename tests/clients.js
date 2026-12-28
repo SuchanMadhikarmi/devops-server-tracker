@@ -9,7 +9,7 @@ const api=async()=>(await (await p.request.get(url+'/api/servers')).json());
 let data=await api();const total=data.length,dead=data.filter(s=>['Not working','Decommissioned'].includes(s.status)).length;
 ok(await p.locator('#rows tr').count()===total-dead,`inventory shows ${total-dead} of ${total} (inactive hidden)`);
 const name='hosting-shared-03',start=data.find(s=>s.name===name);
-const open=async()=>{await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg [data-edit]').click()};
+const open=async()=>{await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg [data-edit]').click();await p.evaluate(()=>{const b=document.querySelector('#clAll');if(b?.textContent==='Open all')b.click()})};
 const save=async()=>{await p.locator('#dlg [data-save]').click();await p.waitForTimeout(1200);return (await api()).find(s=>s.name===name)};
 await open();
 ok(await p.locator('#clt tr').count()===start.clients.length,`existing ${start.clients.length} clients listed in table`);

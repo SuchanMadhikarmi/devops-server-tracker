@@ -102,4 +102,26 @@ function financeEdit(now, next, was) {
   return out;
 }
 
-module.exports = { SHEETS, NUM, assemble, flatten, StoreError, CONFLICT, merge, financeEdit };
+// ---------- roles that may change server details but not money, or may not even see it ----------
+const NOMONEY = { billing: 'No', billedFrom: '', billedTo: '', vat: '', price: 0, currency: '', cycle: '' };
+const hideMoney = s => ({ ...s, costType: '', cost: 0, currency: '', costCycle: '', clientLog: (s.clientLog || []).map(e => ({ ...e, ...NOMONEY })) });
+// was may be a version without the amounts (hideMoney): what counts is that the money in next is the same as in was. The stored amounts stay.
+function detailEdit(now, next, was) {
+  const deny = () => { throw new StoreError('Your role cannot change costs, client amounts or billing.', 403); };
+  const at = x => canon({ ...x, id: now.id }), c = at(now), n = at(next), w = at(was || now);
+  if (FIN.some(k => !same(n[k], w[k]))) deny();
+  const a = fullLog(w), b = fullLog(n), stored = fullLog(c), key = e => JSON.stringify(FIXED.map(k => e[k])), pair = new Map(), free = new Set(a.keys());
+  // find each record's earlier version: unchanged first, then the same client and start date, then the same client
+  for (const eq of [(x, y) => key(x) === key(y), (x, y) => x.client === y.client && x.added === y.added, (x, y) => x.client === y.client])
+    b.forEach((e, i) => { if (pair.has(i)) return; const j = [...free].find(j => eq(a[j], e)); if (j !== undefined) { pair.set(i, j); free.delete(j); } });
+  b.forEach((e, i) => { const old = pair.has(i) ? a[pair.get(i)] : { ...NOMONEY, vat: e.vat }; if (FINLOG.some(k => !same(e[k], old[k]))) deny(); });
+  let log = now.clientLog;
+  if (a.length !== b.length || b.some((e, i) => key(e) !== key(a[i]))) {
+    if (a.length !== stored.length || a.some((e, i) => key(e) !== key(stored[i]))) throw new StoreError(CONFLICT, 409);
+    log = b.map((e, i) => ({ ...(pair.has(i) ? stored[pair.get(i)] : NOMONEY), client: e.client, added: e.added, removed: e.removed }));
+  }
+  const money = Object.fromEntries(FIN.map(k => [k, now[k]]));
+  return merge(now, { ...next, ...money, clientLog: log }, { ...(was || now), ...money, clientLog: now.clientLog });
+}
+
+module.exports = { SHEETS, NUM, assemble, flatten, StoreError, CONFLICT, merge, financeEdit, detailEdit, hideMoney };

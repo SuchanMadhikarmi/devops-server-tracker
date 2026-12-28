@@ -4,7 +4,7 @@ const {chromium}=require('playwright-core'),fs=require('fs');const [,,url,bin,T]
 const stored=async()=>(await (await p.request.get(url+'/api/servers')).json()),put=(s,was)=>p.request.put(url+'/api/servers/'+s.id,{data:was?{...s,_was:was}:s,headers:{Origin:url}}),toast=()=>p.locator('#mode').textContent();
 const until=async(f,ms=6000)=>{for(const t=Date.now();Date.now()-t<ms;){if(await f())return true;await p.waitForTimeout(150)}return false},save=()=>p.locator('#dlg [data-save]').click();
 await p.goto(url);await p.locator('input').nth(0).fill('admin');await p.locator('input[type=password]').first().fill('scratch-pass-123');await p.keyboard.press('Enter');await p.waitForSelector('#rows tr');await p.waitForTimeout(300);
-const edit=async id=>{await p.evaluate(id=>form(id),id);await p.waitForSelector('#f_name')};
+const edit=async id=>{await p.evaluate(id=>{form(id);const b=document.querySelector('#clAll');if(b?.textContent==='Open all')b.click()},id);await p.waitForSelector('#f_name')};
 const id=(await stored()).find(s=>s.name==='hosting-shared-03').id,srv=async()=>(await stored()).find(s=>s.id===id),facts=()=>p.locator('#dlg .facts').innerText(),row=c=>p.locator(`#clt tr[data-c="${c}"]`);
 await edit(id);ok(await p.locator('#f_costType').inputValue()===''&&!(await p.locator('#costx').isVisible()),'cost starts as Not set, price hidden');
 await p.locator('#f_costType').selectOption('Billed');ok(await p.locator('#f_cost').isVisible()&&await p.locator('#f_currency').inputValue()==='NPR','Billed shows the price fields');

@@ -12,10 +12,22 @@ Every login, password change, user change and server change is written to `data/
    (Or set your own with `ADMIN_PASSWORD=... npm start` on the very first start.)
 
 ## Roles
-- **admin**: everything, including adding users, resetting passwords, disabling users and the activity log
-- **editor**: add, edit and delete servers, import, export
-- **finance**: sees everything, but can change only server costs, client amounts, billing status and dates, VAT/PAN numbers and exchange rates. Cannot add or delete servers or clients. This is checked by the app itself, not only hidden in the page
-- **viewer**: read only (can view, filter, see charts, export)
+An admin decides what each role may do: click your name at the bottom of the sidebar, then **Roles and permissions**. A change works within a minute for everyone with that role, without signing in again. To start with:
+
+| May | Admin | Editor | Finance | Viewer |
+|---|---|---|---|---|
+| See costs, billing and profit | yes | yes | yes | yes |
+| Download data (Excel, CSV, JSON) | yes | yes | yes | yes |
+| Add, edit and delete servers | yes | yes | no | no |
+| Change costs and billing (server costs, client amounts, billing, VAT/PAN numbers) | yes | yes | yes | no |
+| Change the price list and exchange rates | yes | no | yes | no |
+| See the activity log | yes | no | no | no |
+
+- **Your own roles:** type a name under **Add a role** and tick what it may do. A role that is in use cannot be deleted; give its users another role first. Admin, Editor, Finance and Viewer always stay.
+- **Admin** always has every permission, and only admins manage users, roles and the logo.
+- A role that may not see costs gets no amounts at all: they are left out of what the app sends, the Excel download and the activity log. It can still edit servers if you allow that; the amounts it cannot see are kept.
+- Importing a JSON file needs all of add, edit, delete and change costs.
+- Permissions are checked by the app itself for every request, not only hidden in the page. They are stored in `data/roles.json`.
 
 Create users in the app: click your name at the bottom of the sidebar, then Manage users. New users get a temporary password and must change it at first sign in.
 
@@ -23,7 +35,7 @@ Create users in the app: click your name at the bottom of the sidebar, then Mana
 - Passwords hashed with scrypt; 10 character minimum
 - Sign-in lockout for 15 minutes after 5 wrong attempts
 - HttpOnly, SameSite=Strict session cookie; sessions end after 8 hours (SESSION_HOURS)
-- Role is checked on the server for every request, so hiding buttons is not the only protection
+- Permissions are checked on the server for every request, so hiding buttons is not the only protection
 - Disabling a user or changing their role takes effect immediately
 
 ## Settings (environment variables)
@@ -86,10 +98,10 @@ The Analytics tab has five sub-tabs and one filter bar that applies to everythin
 - **Lifecycle and risk:** OS end of life buckets, data-quality checks (no IP, no owner, no OS date, provider not set, no capacity, no backup path), tables of OS end of life and removal dates.
 - **Trends:** fleet growth, specs added over time vs actual capacity, and one server over time.
 - **Open in Inventory** shows exactly the filtered servers (with a banner and a "Show all servers" button). **Export** saves the filtered servers (Excel in the plain HTML version, CSV in the login version). **Print report** prints the current view. Each chart has a **PNG** button.
-- **Inventory** and **Billing** show 25 rows per page with Previous and Next (or 50, 100, 200 or All). **Clients per server** shows 25 at a time. CSV exports always contain every row. Inventory also has Provider and Owner filters.
+- **Inventory** and **Billing** show 25 rows per page with Previous and Next (or 50, 100, 200 or All). **Clients per server** in the Fleet overview shows 15 servers at a time in columns, with a search that also finds a server by one of its clients; click a server to see its clients, 10 at a time. CSV exports always contain every row. Inventory also has Provider and Owner filters.
 
 ## Apps and backups page
-**Apps and backups** in the sidebar lists every client application and backup path on all working servers, and the clients that have no backup path. Search by client, application, address, path or server; open or copy an address or path; export to CSV. In the server form and details, lists of more than six have their own search box.
+**Apps and backups** in the sidebar lists every client application and backup path on all working servers, and the clients that have no backup path. Search by client, application, address, path or server; sort by any column with **Sort by** or by clicking the column header, in either direction; open or copy an address or path; export to CSV. In the edit form, applications and backup paths show 8 at a time with their own search, and **Add** opens a new row ready to type in.
 
 ## Docker containers (which clients are on which container and port)
 In the add/edit form, open **Docker containers** (it opens by itself when "How the clients are hosted" is Docker containers or Kubernetes):
@@ -101,6 +113,14 @@ In the add/edit form, open **Docker containers** (it opens by itself when "How t
 
 ## Server cost
 In the add/edit form, **Server cost** is **Not set**, **Free of cost**, **Billed** or your own wording with **+ Add your own**. Billed asks for a price, a currency and how it is charged (monthly, yearly or one time); with your own wording the price is optional. Typing only a number as your own cost makes it the price. The cost is shown in the server details, in the CSV and Excel exports, and as an optional **Cost** column in Inventory (View menu).
+
+## Server costs page
+**Server costs** in the sidebar shows what each server should cost from its specs, next to what you really pay, per month.
+- **Price list** (admin and finance): the price of one core, one GB of RAM and one GB of storage per month. The first row counts for every provider; a provider can have its own prices. Stored in `data/finance.json`.
+- The table shows the cost of the cores, RAM and storage of each server, the total, what you pay and the difference. It can be searched, filtered by provider, sorted by any column and exported to CSV.
+- **Price the actual capacity** uses the recorded capacity (or the specs added, where no capacity is recorded). **Price the specs added** uses only what has been added so far.
+- **Edit cost** changes what you pay for a server. **Use this** fills in the cost from the price list; the edit form has the same button.
+- The difference needs an exchange rate when a server is paid in another currency than the price list.
 
 ## Profit and loss
 - **What a client pays:** in the add/edit form, each client has an **amount**, a currency and how often it is paid (monthly, yearly or one time), next to its billing status. The server's own cost is under **Cost and profit**, where the result is worked out while you type.
@@ -114,6 +134,7 @@ Excel sheet **Servers**, last four columns: Cost Type, Price, Currency, Billing 
 
 ## Clients on a server: dates and billing
 - In the add/edit form, pick clients from the **Clients on this server** drop-down, or type new names and press **Add**.
+- Each client is one line, 10 at a time; click a line to change it, or **Open all**. Search by name, VAT/PAN number or billing, or list only clients that are being billed, not billed, billed without an amount, or removed.
 - Each client has **Added on**, **Removed on**, **Billing** (**Billed**, **Not billed**, **Free of cost**, or your own wording with **+ Add your own**), **Billing start** and **Billing end**. Each record holds one billing period. Unticking a client sets Removed on to today and keeps the record. The button at the end of a row deletes the record.
 - **VAT/PAN number** is typed under the client's name in the form, or in its column on the Billing page (press Enter to save, Escape to cancel). It belongs to the client, so a change is saved on every server that client is on. Any text up to 40 characters is accepted; the number is not checked.
 - Clients that were there before this feature have empty dates until you fill them in.

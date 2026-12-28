@@ -51,7 +51,7 @@
 2. Unzip the kit. Windows: double-click `start.bat`. Linux or Mac: `./start.sh`.
 3. Copy the one-time admin password printed in the window.
 4. Open the address printed (default `http://localhost:3000`) and sign in as `admin`. You are asked to set a new password.
-5. Left menu > **Manage users** to add people as admin, editor, finance or viewer.
+5. Left menu > **Manage users** to add people as admin, editor, finance or viewer. **Roles and permissions** sets what each role may do.
 
 ## 5. Production setup (Ubuntu server)
 Follow `deploy/UBUNTU-SETUP.md`. In short: install Node and nginx, put the app in `/opt/devops-server-tracker`, data in `/var/lib/devops-tracker`, run it as the service in `deploy/devops-tracker.service`, add HTTPS with nginx and certbot, then set `COOKIE_SECURE=1`, open only ports 80 and 443, and schedule `deploy/backup.sh`. These commands were not run on your server by the author, so test on a spare machine first.

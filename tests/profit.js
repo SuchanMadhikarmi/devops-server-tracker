@@ -3,7 +3,7 @@ const {chromium}=require('playwright-core'),fs=require('fs');const [,,url,bin]=p
 (async()=>{const b=await chromium.launch({executablePath:bin});try{const p=await b.newPage({viewport:{width:1440,height:1000},acceptDownloads:true});p.setDefaultTimeout(8000);const errs=[];p.on('pageerror',e=>errs.push(e.message));
 await p.goto(url);await p.locator('input').nth(0).fill('admin');await p.locator('input[type=password]').first().fill('scratch-pass-123');await p.keyboard.press('Enter');await p.waitForSelector('#rows tr');await p.waitForTimeout(300);
 const stored=async()=>(await p.request.get(url+'/api/servers')).json(),until=async(f,ms=6000)=>{for(const t=Date.now();Date.now()-t<ms;){if(await f())return true;await p.waitForTimeout(120)}return false},save=()=>p.locator('#dlg [data-save]').click(),tab=t=>p.locator(`.tabs [data-tab=${t}]`).click();
-const hs=(await stored()).find(s=>s.name==='hosting-shared-03'),id=hs.id,[A,B,C]=hs.clients,srv=async()=>(await stored()).find(s=>s.id===id),edit=()=>p.evaluate(id=>form(id),id),f=(c,k)=>p.locator(`#clt tr[data-c="${c}"] [data-f=${k}]`),live=()=>p.locator('#finLive').innerText();
+const hs=(await stored()).find(s=>s.name==='hosting-shared-03'),id=hs.id,[A,B,C]=hs.clients,srv=async()=>(await stored()).find(s=>s.id===id),edit=()=>p.evaluate(id=>{form(id);const b=document.querySelector('#clAll');if(b?.textContent==='Open all')b.click()},id),f=(c,k)=>p.locator(`#clt tr[data-c="${c}"] [data-f=${k}]`),live=()=>p.locator('#finLive').innerText();
 // form
 await edit();ok(await live()==='','no figures before anything is entered');
 await p.locator('#f_costType').selectOption('Billed');await p.locator('#f_cost').fill('10000');

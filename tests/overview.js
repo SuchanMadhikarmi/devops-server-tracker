@@ -13,7 +13,7 @@ await p.selectOption('#cpsSort','most');await p.screenshot({path:'9-overview.png
 const hs=live.find(s=>s.name==='hosting-shared-03');
 await p.selectOption('#cpsSel',hs.id);ok(await p.locator('#cpsList tbody tr').count()>=hs.clients.length,'selecting a server lists its clients');
 await p.screenshot({path:'10-one.png'});await p.selectOption('#cpsSel','');ok(await p.locator('#ov [data-cps]').count()===live.length,'back to all servers');
-const name=hs.name,open=async()=>{await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg [data-edit]').click()};
+const name=hs.name,open=async()=>{await p.locator('#rows tr',{hasText:name}).click();await p.locator('#dlg [data-edit]').click();await p.evaluate(()=>{const b=document.querySelector('#clAll');if(b?.textContent==='Open all')b.click()})};
 const save=async()=>{await p.locator('#dlg [data-save]').click();await p.waitForTimeout(1200);return (await api()).find(s=>s.name===name)};
 const c=hs.clients[0],row=()=>p.locator(`#clt tr[data-c="${c}"]`),f=k=>row().locator(`[data-f=${k}]`);
 await open();await f('billing').selectOption('Yes');await f('billedFrom').fill('2026-03-01');await f('billedTo').fill('2099-03-01');
