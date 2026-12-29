@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-29, version `v17-zoho-email`.
+Where the project stands and how to pick it up again. Last updated 2026-12-29, version `v18-client-name-column`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -48,6 +48,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v15-types-and-price-for-specs` | Price for specs: one amount per server, added to the prices per core, GB of RAM and GB of storage; application type and client type with filters in Apps and backups; prices typed quickly one after another no longer overwrite each other |
 | `v16-open-permissions` | Price for specs removed again (the owner asked); every permission of Editor, Finance and Viewer can be ticked and unticked |
 | `v17-zoho-email` | Email settings for Zoho, with an API key or a mailbox; forgotten passwords, invitations and password notices by email; an email address per user |
+| `v18-client-name-column` | Client name in its own column of the edit form, where it can be changed (on every server) |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
