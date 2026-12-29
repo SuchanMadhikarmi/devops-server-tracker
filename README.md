@@ -5,7 +5,7 @@ A copy is made to `data/backups/` once a day. Users are kept in `data/users.json
 Every login, password change, user change and server change is written to `data/audit.log` (view it in the app under "Activity log").
 
 ## Run
-1. Install Node.js 18 or newer.
+1. Install Node.js 20 or newer (18 works too, but then email needs the API key).
 2. `npm install`
 3. `npm start`, then open http://SERVER-IP:3000
 4. First run only: the console prints a one-time password for the user **admin**. Sign in and you are asked to change it.
@@ -30,7 +30,33 @@ An admin decides what each role may do: click your name at the bottom of the sid
 - Importing a JSON file needs all of add, edit, delete and change costs.
 - Permissions are checked by the app itself for every request, not only hidden in the page. They are stored in `data/roles.json`.
 
-Create users in the app: click your name at the bottom of the sidebar, then Manage users. New users get a temporary password and must change it at first sign in.
+Create users in the app: click your name at the bottom of the sidebar, then Manage users. New users get a temporary password and must change it at first sign in, or an emailed invitation to choose their own.
+
+## Email (Zoho)
+Admins: click your name at the bottom of the sidebar, then **Email settings**. Without these settings everything else works and no email is sent. There are two ways to send:
+
+**Zoho API key** (Zoho CPaaS, formerly ZeptoMail)
+1. In Zoho CPaaS, add your domain and publish the DKIM and CNAME records it shows. Wait until the domain is verified.
+2. Create an Agent, link it to the domain and copy its Send Mail Token. That is the API key.
+3. In the app, choose the region of your Zoho account and fill in the key and a sender address on that domain.
+
+**Zoho mailbox**
+1. Choose a mailbox to send from, for example `noreply@yourcompany.com`. If it uses two-step sign-in, create an app-specific password for it in the Zoho account settings.
+2. In the app, choose the Zoho region, port 465 (or 587), and fill in the mailbox and its password.
+
+For both, **Address of this app** is what people type to open it; the links in the emails start with it. **Save**, then **Send test**. After that, fill in the email address of each user under **Manage users**.
+
+What it does:
+- **Forgot password?** on the sign-in page emails a link that works once, for 30 minutes, at most 3 times an hour per account. The page never tells whether an account exists.
+- **Email an invitation** when adding a user: a link that works for 3 days, so nobody has to pass on a temporary password. **Send invitation again** and **Email reset link** are in the list of users.
+- A notice goes out when a password is changed. Resetting it through a link also ends every open session of that user.
+
+Good to know:
+- The API key needs outgoing https (port 443). A mailbox needs Node.js 20 or newer and an outgoing connection on port 465 or 587. Email is only sent over an encrypted connection.
+- Links in the emails are not tracked by Zoho.
+- The settings are in `data/mail.json`, with the API key or mailbox password as plain text because the app has to use it. Only the account that runs the app can read the file, but backups of the data folder contain it too, so keep those private. **Turn off email** deletes it.
+- **Other** as the mail server works for any provider that offers port 465 or 587.
+- Never put the key or password in GitHub, a chat or an email. If that happened, make a new one in Zoho, fill it in here and delete the old one.
 
 ## Security built in
 - Passwords hashed with scrypt; 10 character minimum
@@ -58,7 +84,7 @@ Admins: click your name at the bottom of the sidebar, then **Change logo** (PNG,
 (In the plain HTML files, put a file named `logo.png` next to the page to show your logo to everyone, or use Change logo to set it for your own browser only.)
 
 ## What is in this folder
-- `server.js`, `config.json`, `public/`: the app (login version)
+- `server.js`, `mail.js`, `config.json`, `public/`: the app (login version)
 - `start.bat`, `start.sh`, `START-HERE.txt`: easy start and first-run guide
 - `templates/servers-template.xlsx`: empty Excel template with dropdowns and an Instructions sheet
 - `demo-data/servers-demo.xlsx`: 15 example servers (11 client application links, upgrade history)

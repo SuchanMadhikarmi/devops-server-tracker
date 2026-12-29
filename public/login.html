@@ -2,13 +2,32 @@
 <html lang="en"><head><meta charset="utf-8"><title>Sign in · DevOps Server Tracker</title><meta name="viewport" content="width=device-width, initial-scale=1">
 <script>try{const t=localStorage.getItem("trk-theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="/app.css"></head><body class="signin">
-<form class="card" id="f"><div class="logo"><span>D</span><img src="/logo" alt="" onerror="this.remove()"></div><h1>DevOps Server Tracker</h1><p>Sign in to view the server inventory.</p>
+<div class="card"><div class="logo"><span>D</span><img src="/logo" alt="" onerror="this.remove()"></div>
+<form id="f"><h1>DevOps Server Tracker</h1><p id="hi">Sign in to view the server inventory.</p>
 <label for="u">Username</label><input id="u" autocomplete="username" autofocus required>
 <label for="p">Password</label><input id="p" type="password" autocomplete="current-password" required>
-<div id="err" role="alert"></div><button id="b">Sign in</button><small>Access is limited to approved users. Ask an administrator for an account.</small></form>
+<div class="err" role="alert"></div><button id="b">Sign in</button><button type="button" class="plain" id="toForgot" hidden>Forgot password?</button><small>Access is limited to approved users. Ask an administrator for an account.</small></form>
+<form id="ff" hidden><h1>Forgot password</h1><p>Type your username or email address. We send a link to choose a new password.</p>
+<label for="fl">Username or email</label><input id="fl" autocomplete="username" required>
+<div class="err" role="alert"></div><button>Send link</button><button type="button" class="plain" data-back>Back to sign in</button></form>
+<div id="fd" role="status" hidden><h1>Check your email</h1><p>If this account exists and has an email address, a link is on its way. It works for 30 minutes. Nothing after a few minutes? Look in the spam folder, or ask an administrator.</p><button type="button" class="plain" data-back>Back to sign in</button></div>
+<form id="fs" hidden><h1 id="st">Choose a new password</h1><p id="sw"></p><input id="su" autocomplete="username" hidden>
+<label for="s1">New password (10+ characters)</label><input id="s1" type="password" autocomplete="new-password" minlength="10" required>
+<label for="s2">Repeat the password</label><input id="s2" type="password" autocomplete="new-password" required>
+<div class="err" role="alert"></div><button>Save password</button><button type="button" class="plain" data-back>Back to sign in</button></form></div>
 <script>
-fetch("/api/me").then(r=>{if(r.ok)location.href="/"}).catch(()=>{});
-document.getElementById("f").onsubmit=async e=>{e.preventDefault();const b=document.getElementById("b"),er=document.getElementById("err");b.disabled=true;er.style.display="none";
-try{const r=await fetch("/api/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({username:document.getElementById("u").value.trim(),password:document.getElementById("p").value})});const j=await r.json().catch(()=>({}));
-if(r.ok){location.href="/";return}er.textContent=j.error||"Could not sign in.";er.style.display="block"}catch(x){er.textContent="Cannot reach the server.";er.style.display="block"}b.disabled=false};
+const $=i=>document.getElementById(i),V=["f","ff","fd","fs"];
+const show=(v,focus)=>{V.forEach(i=>$(i).hidden=i!==v);document.querySelectorAll(".err").forEach(e=>e.style.display="none");if(focus)$(focus).focus()},fail=(f,t)=>{const e=$(f).querySelector(".err");e.textContent=t;e.style.display="block"};
+const post=async(u,b)=>{let r;try{r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)})}catch(x){throw new Error("Cannot reach the server.")}const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||"Something went wrong. Try again.");return j};
+const on=(f,go)=>$(f).onsubmit=async e=>{e.preventDefault();const b=$(f).querySelector("button");b.disabled=true;$(f).querySelector(".err").style.display="none";try{await go()}catch(x){fail(f,x.message)}b.disabled=false};
+let code="";
+function start(){const m=/^#set=([\w-]{20,100})$/.exec(location.hash);if(!m){fetch("/api/me").then(r=>{if(r.ok&&!code)location.href="/"}).catch(()=>{});return}
+code=m[1];history.replaceState(null,"",location.pathname); // do not keep the code in the address bar or the history
+post("/api/reset",{token:code}).then(j=>{$("st").textContent=j.invite?"Choose your password":"Choose a new password";$("sw").textContent="Your username is "+j.username+".";$("su").value=j.username;show("fs","s1")}).catch(x=>{show("ff");fail("ff",x.message)})}
+start();addEventListener("hashchange",()=>{if(location.hash.startsWith("#set="))start()});
+fetch("/api/forgot").then(r=>r.json()).then(j=>$("toForgot").hidden=!j.on).catch(()=>{});
+$("toForgot").onclick=()=>{$("fl").value=$("u").value;show("ff","fl")};document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show("f","u"));
+on("f",async()=>{await post("/api/login",{username:$("u").value.trim(),password:$("p").value});location.href="/"});
+on("ff",async()=>{await post("/api/forgot",{login:$("fl").value.trim()});show("fd")});
+on("fs",async()=>{if($("s1").value!==$("s2").value)throw new Error("The passwords do not match.");const j=await post("/api/reset",{token:code,password:$("s1").value});code="";$("s1").value=$("s2").value="";$("hi").textContent="Your password is saved. Sign in with it.";$("u").value=j.username;show("f","p")});
 </script></body></html>

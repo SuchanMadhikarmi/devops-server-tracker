@@ -16,7 +16,8 @@
     "chart.js": "4.4.1",
     "exceljs": "^4.4.0",
     "express": "^4.19.2",
-    "mssql": "^12.8.9"
+    "mssql": "^12.8.9",
+    "nodemailer": "^11.4.1"
   },
   "overrides": {
     "tedious": "^19.2.2"

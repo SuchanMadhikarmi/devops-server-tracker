@@ -1,6 +1,6 @@
 // DevOps Server Tracker: server inventory (stored in Excel or SQL Server) with user login, roles and an activity log
 const express = require('express'), ExcelJS = require('exceljs'), fs = require('fs'), path = require('path'), crypto = require('crypto');
-const { SHEETS, assemble, flatten, StoreError, merge, financeEdit, detailEdit, hideMoney } = require('./schema'), mssql = require('./mssql-store');
+const { SHEETS, assemble, flatten, StoreError, merge, financeEdit, detailEdit, hideMoney } = require('./schema'), mssql = require('./mssql-store'), mailer = require('./mail');
 let cfg = {}; try { cfg = JSON.parse(fs.readFileSync(path.join(__dirname, 'config.json'), 'utf8')); } catch {}
 const rawPort = String(process.env.PORT || cfg.port || 3000).trim().toLowerCase(); // PORT setting beats config.json
 const PORT = rawPort === 'auto' ? 0 : Number(rawPort);                              // 0 = let the system pick any free port
@@ -137,31 +137,89 @@ app.post('/api/password', need(), (req, res) => {
   const { oldPassword = '', newPassword = '' } = req.body || {}, u = users.find(x => x.username === req.user.username);
   if (!checkPw(String(oldPassword), u)) return res.status(400).json({ error: 'Current password is wrong.' });
   if (String(newPassword).length < 10) return res.status(400).json({ error: 'New password must be at least 10 characters.' });
-  Object.assign(u, hashPw(String(newPassword)), { mustChange: false }); saveUsers();
-  for (const [t, s] of sessions) if (s.username === u.username && t !== req.user.token) sessions.delete(t);
-  audit(u.username, 'password-changed'); res.json({ ok: 1 });
+  setPw(u, String(newPassword), req.user.token);
+  audit(u.username, 'password-changed'); notice(u); res.json({ ok: 1 });
 });
 
-const pub = u => ({ username: u.username, name: u.name, role: u.role, disabled: !!u.disabled });
+// ---------- email: invitations, forgotten passwords, notices ----------
+// A link holds a random code; users.json keeps only its hash (link: { hash, exp }). One link per user, used once.
+const mail = mailer(DIR), sha = t => crypto.createHash('sha256').update(t).digest('hex'), LINKS = { reset: [30 * 60e3, '30 minutes'], invite: [72 * 3600e3, '3 days'] };
+function setPw(u, pw, keep) { // a new password ends every session of that user, except the one it was changed in
+  Object.assign(u, hashPw(pw), { mustChange: false }); delete u.link; delete u.invited; saveUsers();
+  for (const [t, s] of sessions) if (s.username === u.username && t !== keep) sessions.delete(t);
+}
+async function sendLink(u, by) {
+  const kind = u.invited ? 'invite' : 'reset', [ms, text] = LINKS[kind], code = crypto.randomBytes(32).toString('base64url'), hash = sha(code), url = `${mail.url()}/login.html#set=${code}`; // after the #, so it is not sent to any server or kept in its logs
+  u.link = { hash, exp: Date.now() + ms }; saveUsers();
+  try {
+    if (kind === 'invite') await mail.send(u.email, 'Your account for the DevOps Server Tracker', [`Hello ${u.name || u.username},`, `An account was made for you. Your username is ${u.username}. Choose your password within ${text}.`], { label: 'Choose a password', url });
+    else await mail.send(u.email, 'Reset your password', [`Hello ${u.name || u.username},`, `Use this link within ${text} to choose a new password for the DevOps Server Tracker. Your username is ${u.username}.`, 'Did you not ask for this? Then ignore this email; your password stays the same.'], { label: 'Choose a new password', url });
+    audit(by, kind === 'invite' ? 'invitation-sent' : 'reset-link-sent', { target: u.username });
+  } catch (e) { if (u.link?.hash === hash) { delete u.link; saveUsers(); } audit(by, 'email-failed', { target: `${u.username}: ${e.message}` }); throw e; }
+}
+const notice = u => { if (u.email && !u.disabled && mail.ready()) mail.send(u.email, 'Your password was changed', [`Hello ${u.name || u.username},`, `The password of your account ${u.username} for the DevOps Server Tracker was changed on ${new Date().toUTCString()}.`, 'Was this not you? Then tell an administrator right away.']).catch(e => audit('system', 'email-failed', { target: `${u.username}: ${e.message}` })); };
+const times = new Map(), many = (key, max, ms) => { // more than max times within ms?
+  const now = Date.now(); if (times.size > 5000) for (const [k, t] of times) if (t.at(-1) < now - 3600e3) times.delete(k);
+  const t = (times.get(key) || []).filter(x => x > now - ms); if (t.length >= max) return true; times.set(key, [...t, now]); return false;
+};
+const mailErr = (res, e) => { if (!(e instanceof mailer.MailError)) console.error(e); res.status(400).json({ error: e instanceof mailer.MailError ? e.message : fileProblem(e) || 'The email could not be sent.' }); };
+app.get('/api/forgot', (req, res) => res.json({ on: mail.ready() }));
+app.post('/api/forgot', (req, res) => { // the answer is the same whether the account exists or not
+  const q = String(req.body?.login ?? '').trim().toLowerCase(); if (!q || q.length > 200) return res.status(400).json({ error: 'Type your username or email address.' });
+  if (!mail.ready()) return res.status(400).json({ error: 'Email is not set up. Ask an administrator for a new password.' });
+  if (many('ip|' + req.ip, 20, 15 * 60e3)) return res.status(429).json({ error: 'Too many requests. Try again in 15 minutes.' });
+  res.json({ ok: 1 });
+  const u = users.find(x => x.username.toLowerCase() === q || x.email?.toLowerCase() === q);
+  if (u?.email && !u.disabled && !many('user|' + u.username, 3, 3600e3)) setImmediate(() => sendLink(u, u.username).catch(() => {}));
+});
+app.post('/api/reset', (req, res) => { // { token } tells whose link it is, { token, password } sets the password
+  const { token, password } = req.body || {}, hash = sha(String(token ?? '')), u = users.find(x => x.link?.hash === hash && x.link.exp > Date.now() && !x.disabled);
+  if (!u) return res.status(400).json({ error: 'This link has expired or was already used. Ask for a new one.' });
+  if (password === undefined) return res.json({ username: u.username, invite: !!u.invited });
+  if (String(password).length < 10) return res.status(400).json({ error: 'The password must be at least 10 characters.' });
+  const invited = !!u.invited; setPw(u, String(password)); for (const k of fails.keys()) if (k.endsWith('|' + u.username.toLowerCase())) fails.delete(k);
+  audit(u.username, invited ? 'invitation-accepted' : 'password-reset', { ip: req.ip }); if (!invited) notice(u); res.json({ ok: 1, username: u.username });
+});
+app.get('/api/mail', need('admin'), (req, res) => res.json(mail.shown()));
+app.put('/api/mail', need('admin'), (req, res) => { try { mail.save(req.body); const c = mail.shown(); audit(req.user.username, 'email-settings-changed', { target: `${c.via === 'api' ? `API key, ${c.from}, ${c.host}` : `${c.user}, ${c.host}:${c.port}`}, ${c.url}` }); res.json({ ok: 1 }); } catch (e) { mailErr(res, e); } });
+app.delete('/api/mail', need('admin'), (req, res) => { mail.forget(); audit(req.user.username, 'email-turned-off'); res.json({ ok: 1 }); });
+app.post('/api/mail/test', need('admin'), async (req, res) => {
+  const to = String(req.body?.to ?? '').trim(); if (!mailer.isAddr(to)) return res.status(400).json({ error: 'Type the email address to send the test to.' });
+  try { await mail.send(to, 'Test email', ['This is a test from the DevOps Server Tracker. Email works.'], { label: 'Open the app', url: mail.url() }); audit(req.user.username, 'test-email-sent'); res.json({ ok: 1 }); } catch (e) { mailErr(res, e); }
+});
+const badEmail = (v, self) => !v ? '' : !mailer.isAddr(v) ? 'That is not a valid email address.' : users.some(x => x !== self && x.email?.toLowerCase() === v.toLowerCase()) ? 'Another user already has that email address.' : '';
+
+const pub = u => ({ username: u.username, name: u.name, role: u.role, disabled: !!u.disabled, email: u.email || '', invited: !!u.invited });
 const admins = () => users.filter(u => u.role === 'admin' && !u.disabled).length;
 app.get('/api/users', need('admin'), (req, res) => res.json(users.map(pub)));
-app.post('/api/users', need('admin'), (req, res) => {
-  const { username = '', name = '', role = 'viewer', password = '' } = req.body || {};
+app.post('/api/users', need('admin'), async (req, res) => { // invite: the user chooses the password through an emailed link
+  const { username = '', name = '', role = 'viewer', invite } = req.body || {}, email = String(req.body?.email ?? '').trim(), password = invite ? crypto.randomBytes(32).toString('hex') : req.body?.password ?? '';
   if (!/^[a-zA-Z0-9._-]{3,32}$/.test(username)) return res.status(400).json({ error: 'Username: 3 to 32 letters, numbers, dot, dash or underscore.' });
   if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) return res.status(400).json({ error: 'That username already exists.' });
   if (!isRole(role) || String(password).length < 10) return res.status(400).json({ error: 'Choose a role and a password of at least 10 characters.' });
-  users.push({ username, name: String(name).slice(0, 60), role, ...hashPw(String(password)), mustChange: true }); saveUsers();
-  audit(req.user.username, 'user-created', { target: username, role }); res.json({ ok: 1 });
+  const wrong = badEmail(email); if (wrong) return res.status(400).json({ error: wrong });
+  if (invite && (!email || !mail.ready())) return res.status(400).json({ error: email ? 'Email is not set up yet, so no invitation can be sent.' : 'An invitation needs an email address.' });
+  const u = { username, name: String(name).slice(0, 60), role, ...(email ? { email } : {}), ...hashPw(String(password)), mustChange: !invite, ...(invite ? { invited: true } : {}) }; users.push(u); saveUsers();
+  audit(req.user.username, 'user-created', { target: username, role });
+  if (invite) try { await sendLink(u, req.user.username); } catch (e) { return res.json({ ok: 1, warn: `${username} was added, but the invitation was not sent. ${e.message}` }); }
+  res.json({ ok: 1 });
+});
+app.post('/api/users/:u/link', need('admin'), async (req, res) => { // a new invitation or reset link
+  const u = users.find(x => x.username === req.params.u); if (!u) return res.sendStatus(404);
+  if (!u.email || u.disabled) return res.status(400).json({ error: u.disabled ? 'This user is disabled.' : 'This user has no email address yet.' });
+  try { await sendLink(u, req.user.username); res.json({ ok: 1 }); } catch (e) { mailErr(res, e); }
 });
 app.put('/api/users/:u', need('admin'), (req, res) => {
   const u = users.find(x => x.username === req.params.u); if (!u) return res.sendStatus(404);
-  const { name, role, disabled, password } = req.body || {}, was = { ...u };
+  const { name, role, disabled, password } = req.body || {}, was = { ...u }, email = req.body?.email === undefined ? undefined : String(req.body.email).trim(), wrong = email === undefined ? '' : badEmail(email, u);
+  if (wrong) return res.status(400).json({ error: wrong });
   if (role !== undefined) { if (!isRole(role)) return res.status(400).json({ error: 'That role does not exist.' }); u.role = role; }
-  if (disabled !== undefined) u.disabled = !!disabled;
+  if (disabled !== undefined) { u.disabled = !!disabled; delete u.link; }
   if (name !== undefined) u.name = String(name).slice(0, 60);
-  if (password) { if (String(password).length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' }); Object.assign(u, hashPw(String(password)), { mustChange: true }); }
+  if (password) { if (String(password).length < 10) return res.status(400).json({ error: 'Password must be at least 10 characters.' }); Object.assign(u, hashPw(String(password)), { mustChange: true }); delete u.link; delete u.invited; }
+  if (email !== undefined && email !== (u.email || '')) { if (email) u.email = email; else delete u.email; delete u.link; } // a link sent to the old address stops working
   if (!admins()) { Object.assign(u, was); return res.status(400).json({ error: 'There must be at least one active admin.' }); }
-  saveUsers(); audit(req.user.username, 'user-updated', { target: u.username, role: u.role, disabled: !!u.disabled, passwordReset: !!password }); res.json({ ok: 1 });
+  saveUsers(); audit(req.user.username, 'user-updated', { target: u.username, role: u.role, disabled: !!u.disabled, passwordReset: !!password, ...(u.email !== was.email ? { email: u.email || 'removed' } : {}) }); if (password) notice(u); res.json({ ok: 1 });
 });
 app.delete('/api/users/:u', need('admin'), (req, res) => {
   const i = users.findIndex(x => x.username === req.params.u); if (i < 0) return res.sendStatus(404);

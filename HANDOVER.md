@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-29, version `v16-open-permissions`.
+Where the project stands and how to pick it up again. Last updated 2026-12-29, version `v17-zoho-email`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -47,6 +47,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v14-client-id-and-lists` | Client ID per client; price per spec typed on the Server costs page, also for one server; Providers and other lists: rename or remove providers, billing statuses, cost wordings, clients, owners and locations; delete history entries |
 | `v15-types-and-price-for-specs` | Price for specs: one amount per server, added to the prices per core, GB of RAM and GB of storage; application type and client type with filters in Apps and backups; prices typed quickly one after another no longer overwrite each other |
 | `v16-open-permissions` | Price for specs removed again (the owner asked); every permission of Editor, Finance and Viewer can be ticked and unticked |
+| `v17-zoho-email` | Email settings for Zoho, with an API key or a mailbox; forgotten passwords, invitations and password notices by email; an email address per user |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -70,6 +71,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 6. A Docker container with only its image filled in is dropped when saving.
 7. If the sign-in ends while a dialog such as Manage users is in use, the page goes to sign-in without storing unsaved edits first (the browser warns if there are any).
 8. `npm audit` reports 3 problems in `exceljs` and packages it uses. The automatic fix would install a much older `exceljs`, so it was not applied.
+9. No email has been sent through a real Zoho account yet, only through stand-ins; Zoho's API was reached with a made-up key. Use **Send test** after filling in the settings.
 
 ## Working on it
 - If someone reports that saving fails, look in the app log for "save not accepted" or an error. If there is neither, the request never reached this copy of the app: check that it is running and on which address the page is open. Signing in works but every save fails: the account running the app cannot write to the data folder (`EACCES` in the log).

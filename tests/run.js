@@ -5,7 +5,7 @@
 // Each suite gets its own temporary copy of the app with the demo data, so data/ is never touched. Suites run one at a time to save memory.
 const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process');
 const ROOT = path.join(__dirname, '..'), ExcelJS = require('exceljs'), { SHEETS } = require('../schema');
-const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'analytics-billing-filters', 'billing-type', 'ui', 'saving', 'cost', 'vat', 'paging', 'roles-api', 'profit', 'finance', 'lists', 'server-costs', 'roles', 'own-lists'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
+const SHARED = ['clients', 'overview', 'billing', 'billing-all-servers', 'analytics-billing', 'analytics-billing-filters', 'billing-type', 'ui', 'saving', 'cost', 'vat', 'paging', 'roles-api', 'profit', 'finance', 'lists', 'server-costs', 'roles', 'own-lists', 'email'], SQL_ONLY = ['sql-api', 'sql-readonly', 'sql-no-cost-columns'];
 const args = process.argv.slice(2), pick = args.filter(a => !a.startsWith('--')), want = n => !pick.length || pick.includes(n);
 const unknown = pick.filter(n => ![...SHARED, ...SQL_ONLY].includes(n)); if (unknown.length) { console.error(`Unknown: ${unknown}. Suites: ${[...SHARED, ...SQL_ONLY].join(', ')}`); process.exit(1); }
 const jobs = [];
@@ -36,14 +36,14 @@ async function seedFile(file) { // the demo workbook as plain rows, for the stan
 
 async function run(name, mode, tmp, chrome) {
   const T = path.join(tmp, `${name}-${mode.replace(' ', '-')}`); fs.mkdirSync(path.join(T, 'data'), { recursive: true });
-  for (const f of ['server.js', 'schema.js', 'mssql-store.js', 'config.json', 'public']) fs.cpSync(path.join(ROOT, f), path.join(T, f), { recursive: true });
+  for (const f of ['server.js', 'schema.js', 'mail.js', 'mssql-store.js', 'config.json', 'public']) fs.cpSync(path.join(ROOT, f), path.join(T, f), { recursive: true });
   fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(T, 'node_modules'), 'junction');
   const env = { ...process.env, DATA_DIR: path.join(T, 'data'), PORT: 'auto', ADMIN_PASSWORD: 'scratch-pass-123', FAKE_SEED: path.join(tmp, 'seed.json') }; delete env.MSSQL_PASSWORD;
-  const srvEnv = { ...env };
+  const srvEnv = { ...env, FAKE_MAIL: path.join(T, 'mail.log'), NODE_OPTIONS: `--require "${path.join(__dirname, 'fake-mail.js')}"` }; // no suite can send a real email
   if (mode === 'excel') fs.copyFileSync(path.join(ROOT, 'demo-data/servers-demo.xlsx'), path.join(T, 'data/servers.xlsx'));
   else {
     fs.writeFileSync(path.join(T, 'data/mssql.json'), JSON.stringify({ enabled: true, readOnly: mode !== 'sql', server: 'fake', database: 'Demo', user: 'u', password: 'p' }));
-    Object.assign(srvEnv, { NODE_OPTIONS: `--require "${path.join(__dirname, 'fake-mssql/hook.js')}"`, FAKE_LOG: path.join(T, 'sql.log'), FAKE_DOWN: path.join(T, 'down'), FAKE_BAD: '1', ...(name === 'sql-no-cost-columns' ? { FAKE_OLD: '1' } : {}) });
+    Object.assign(srvEnv, { NODE_OPTIONS: `${srvEnv.NODE_OPTIONS} --require "${path.join(__dirname, 'fake-mssql/hook.js')}"`, FAKE_LOG: path.join(T, 'sql.log'), FAKE_DOWN: path.join(T, 'down'), FAKE_BAD: '1', ...(name === 'sql-no-cost-columns' ? { FAKE_OLD: '1' } : {}) });
   }
   const srv = spawn(process.execPath, ['server.js'], { cwd: T, env: srvEnv }); let log = '', out = '';
   srv.stdout.on('data', d => log += d); srv.stderr.on('data', d => log += d);
