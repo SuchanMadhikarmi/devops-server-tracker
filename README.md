@@ -23,7 +23,8 @@ An admin decides what each role may do: click your name at the bottom of the sid
 | Change prices per spec and exchange rates | yes | no | yes | no |
 | See the activity log | yes | no | no | no |
 
-- **Your own roles:** type a name under **Add a role** and tick what it may do. A role that is in use cannot be deleted; give its users another role first. Admin, Editor, Finance and Viewer always stay.
+- **Your own roles:** type a name under **Add a role** and tick what it may do. A role that is in use cannot be deleted; give its users another role first. Admin, Editor, Finance and Viewer always stay, but every box of Editor, Finance and Viewer can be changed.
+- Changing costs or prices needs seeing them: ticking one of those also ticks **See costs, billing and profit**, and unticking that also unticks them.
 - **Admin** always has every permission, and only admins manage users, roles and the logo.
 - A role that may not see costs gets no amounts at all: they are left out of what the app sends, the Excel download and the activity log. It can still edit servers if you allow that; the amounts it cannot see are kept.
 - Importing a JSON file needs all of add, edit, delete and change costs.
@@ -116,8 +117,8 @@ In the add/edit form, **Server cost** is **Not set**, **Free of cost**, **Billed
 
 ## Server costs page
 **Server costs** in the sidebar shows what each server should cost from its specs, next to what you really pay, per month.
-- **Price per spec** (admin and finance): type the price of one core, one GB of RAM and one GB of storage per month in the boxes at the top. **Price for specs** is one amount per server for its specs as a whole. It is added to the other three; if you pay one price for everything, fill in only that one. The prices count for all providers. Choose a provider in the filter, or open **Prices per provider**, to give a provider its own prices. One server can have its own prices too, under **Edit cost** or in the edit form. The currency is set under Prices per provider. Stored in `data/finance.json`.
-- The table shows the cost of the cores, RAM and storage of each server, the price for specs, the total, what you pay and the difference. It can be searched, filtered by provider, sorted by any column and exported to CSV.
+- **Price per spec** (admin and finance): type the price of one core, one GB of RAM and one GB of storage per month in the boxes at the top. They count for all providers. Choose a provider in the filter, or open **Prices per provider**, to give a provider its own prices. One server can have its own prices too, under **Edit cost** or in the edit form. The currency is set under Prices per provider. Stored in `data/finance.json`.
+- The table shows the cost of the cores, RAM and storage of each server, the total, what you pay and the difference. It can be searched, filtered by provider, sorted by any column and exported to CSV.
 - **Price the actual capacity** uses the recorded capacity (or the specs added, where no capacity is recorded). **Price the specs added** uses only what has been added so far.
 - **Edit cost** changes what you pay for a server. **Use this** fills in the cost worked out from the price per spec; the edit form has the same button.
 - The difference needs an exchange rate when a server is paid in another currency than the price per spec.
