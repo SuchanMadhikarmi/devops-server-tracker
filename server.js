@@ -248,7 +248,8 @@ app.get('/api/export.xlsx', allow('export'), h(async (req, res) => { audit(req.u
   if (!fs.existsSync(FILE)) await write([]); res.download(FILE, 'servers.xlsx');
 }));
 
-// ---------- exchange rates (to compare currencies) and the price list (cost per core, GB of RAM and GB of storage) ----------
+// ---------- exchange rates (to compare currencies) and the price list (cost per core, GB of RAM and GB of storage, and one amount for the specs as a whole) ----------
+const PRICES = ['core', 'ram', 'disk', 'spec'], pricesOf = x => Object.fromEntries(PRICES.map(k => [k, x[k] ?? null])), priceText = x => `core ${x.core ?? '-'}, RAM ${x.ram ?? '-'}, storage ${x.disk ?? '-'}, specs ${x.spec ?? '-'}`;
 const FXF = path.join(DIR, 'finance.json'), FX0 = { base: 'NPR', rates: {}, unit: { currency: 'NPR', per: [] } }, CUR = /^[A-Z]{3}$/;
 const readFx = () => { try { return { ...FX0, ...JSON.parse(fs.readFileSync(FXF, 'utf8')) }; } catch { return FX0; } };
 const saveFx = f => { fs.writeFileSync(FXF + '.tmp', JSON.stringify(f, null, 2)); fs.renameSync(FXF + '.tmp', FXF); };
@@ -269,20 +270,20 @@ app.put('/api/finance', allow('rates'), h(async (req, res) => { // { base, rates
     if (!CUR.test(base) || R.length > 40 || R.some(([k, v]) => !CUR.test(k) || k === base || typeof v !== 'number' || !(v > 0 && v < 1e9))) return bad('Each exchange rate must be a number above 0.');
     Object.assign(f, { base, rates: Object.fromEntries(R) });
   }
-  if (unit) { // per: [{ provider ('' = every other provider), core, ram, disk }], a price or null, all per month
+  if (unit) { // per: [{ provider ('' = every other provider), core, ram, disk, spec }], a price or null, all per month
     const P = unit.per;
-    if (!CUR.test(unit.currency) || !Array.isArray(P) || P.length > 100 || P.some(x => !x || typeof x.provider !== 'string' || x.provider.length > 80 || ![x.core, x.ram, x.disk].every(price)) || new Set(P.map(x => x.provider)).size !== P.length) return bad(badPrice);
-    f.unit = { ...f.unit, currency: unit.currency, per: P.map(({ provider, core, ram, disk }) => ({ provider, core, ram, disk })) };
+    if (!CUR.test(unit.currency) || !Array.isArray(P) || P.length > 100 || P.some(x => !x || typeof x.provider !== 'string' || x.provider.length > 80 || !Object.values(pricesOf(x)).every(price)) || new Set(P.map(x => x.provider)).size !== P.length) return bad(badPrice);
+    f.unit = { ...f.unit, currency: unit.currency, per: P.map(x => ({ provider: x.provider, ...pricesOf(x) })) };
   }
-  if (server) { // one server's own prices: { id, core, ram, disk }; all null = back to the prices of its provider
-    const { id, core, ram, disk } = server, p = [core, ram, disk]; if (typeof id !== 'string' || !id || id.length > 200 || !p.every(price)) return bad(badPrice);
+  if (server) { // one server's own prices: { id, core, ram, disk, spec }; all null = back to the prices of its provider
+    const { id } = server, own = pricesOf(server), p = Object.values(own); if (typeof id !== 'string' || !id || id.length > 200 || !p.every(price)) return bad(badPrice);
     const s = (await read()).find(x => x.id === id); if (!s) return res.status(404).json({ error: 'This server no longer exists.' }); server.name = s.name;
-    f.unit = { ...f.unit, srv: [...(f.unit.srv || []).filter(x => x.id !== id), ...(p.some(v => v !== null) ? [{ id, core, ram, disk }] : [])] };
+    f.unit = { ...f.unit, srv: [...(f.unit.srv || []).filter(x => x.id !== id), ...(p.some(v => v !== null) ? [{ id, ...own }] : [])] };
   }
   saveFx(f);
-  if (server) audit(req.user.username, 'server-prices-changed', { server: server.name, target: `core ${server.core ?? '-'}, RAM ${server.ram ?? '-'}, storage ${server.disk ?? '-'} ${f.unit.currency}` });
+  if (server) audit(req.user.username, 'server-prices-changed', { server: server.name, target: `${priceText(server)} ${f.unit.currency}` });
   if (base) audit(req.user.username, 'exchange-rates-changed', { target: [f.base, ...Object.entries(f.rates).map(([k, v]) => `1 ${k} = ${v}`)].join(', ') });
-  if (unit) audit(req.user.username, 'price-list-changed', { target: f.unit.per.map(x => `${x.provider || 'All'}: core ${x.core ?? '-'}, RAM ${x.ram ?? '-'}, storage ${x.disk ?? '-'} ${f.unit.currency}`).join('; ') });
+  if (unit) audit(req.user.username, 'price-list-changed', { target: f.unit.per.map(x => `${x.provider || 'All'}: ${priceText(x)} ${f.unit.currency}`).join('; ') });
   res.json({ ok: 1 });
 }));
 

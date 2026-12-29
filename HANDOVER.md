@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-28, version `v14-client-id-and-lists`.
+Where the project stands and how to pick it up again. Last updated 2026-12-29, version `v15-types-and-price-for-specs`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -45,6 +45,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v12-profit-and-finance-role` | Client amounts, profit and loss with exchange rates, spare capacity by server with its saving, Apps and backups page, finance role, edits by two people merged in Excel mode too. Analytics > Billing shows every record (no top 12), with its own filters, a full list and CSV export |
 | `v13-server-costs-and-roles` | Server costs page with a price list per core, GB of RAM and GB of storage; admins set what each role may do and can add roles; short searchable lists in Fleet overview and the edit form; sorting in Apps and backups |
 | `v14-client-id-and-lists` | Client ID per client; price per spec typed on the Server costs page, also for one server; Providers and other lists: rename or remove providers, billing statuses, cost wordings, clients, owners and locations; delete history entries |
+| `v15-types-and-price-for-specs` | Price for specs: one amount per server, added to the prices per core, GB of RAM and GB of storage; application type and client type with filters in Apps and backups; prices typed quickly one after another no longer overwrite each other |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -60,7 +61,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - **Publishing:** the GitHub repository is public. Never commit `data/`, passwords or real server details.
 
 ## Open points
-1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs VAT/PAN Number, Price, Currency, Billing Cycle and Client ID columns.
+1. **SQL Server has never been tried on a real database**, only on the stand-in in `tests/fake-mssql/` (this was the owner's choice). Next step: create `data/mssql.json`, run `npm run check-mssql`, and fix whatever it reports before setting `"enabled": true`. The company's Servers table also needs the four cost columns (see `README.md`) before a cost can be saved there, and its Client Billing table needs VAT/PAN Number, Price, Currency, Billing Cycle, Client ID and Client Type columns, and its Client Apps table an App Type column.
 2. The plain HTML version (`html-version/`) has none of the work since v1: no client dates or billing, no Inactive servers, old design. Exporting from it drops the Client Billing sheet.
 3. There is one price per GB of storage; SSD and HDD are not priced apart, except by giving a server its own price.
 4. The saving shown for spare capacity is an estimate (average unused share of cores, RAM and storage, times the monthly cost). Exchange rates are typed in by hand.

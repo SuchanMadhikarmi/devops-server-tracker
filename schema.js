@@ -2,11 +2,11 @@
 // Each column is [key used in the app, heading in Excel and SQL Server, Excel column width].
 const F = [['id','ID',10],['name','Name',20],['host','Hostname',24],['ip','IP Address',15],['provider','Provider',14],['location','Location',16],['env','Environment',13],['status','Status',13],['type','Server Type',12],['clients','Clients',28],['apps','Applications',30],['os','OS',14],['osv','OS Version',12],['osEol','OS End of Life',14],['cpu','CPU Cores',10],['ram','RAM GB',9],['disk','Storage GB',11],['diskType','Storage Type',12],['created','Created',12],['owner','Owner',16],['removal','Removal Date',13],['backup','Backup',14],['capCpu','Actual CPU Cores',12],['capRam','Actual RAM GB',12],['capDisk','Actual Storage GB',14],['clientCount','Number of Clients',12],['hostModel','Hosting Model',24],['notes','Notes',34],['costType','Cost Type',13],['cost','Price',12],['currency','Currency',10],['costCycle','Billing Cycle',13]];
 const U = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['what','Component',12],['from','From',16],['to','To',16],['note','Reason',34],['kind','Change',11]];
-const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['name','Application',24],['url','URL',44]];
+const CA = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['name','Application',24],['url','URL',44],['atype','App Type',18]];
 const HS = [['sid','Server ID',10],['sname','Server Name',20],['date','Date',12],['clients','Clients',10],['cpu','Added CPU Cores',14],['ram','Added RAM GB',14],['disk','Added Storage GB',16],['capCpu','Actual CPU Cores',14],['capRam','Actual RAM GB',14],['capDisk','Actual Storage GB',16],['note','Note',30]];
 const BP = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['path','Backup Path',50],['type','Storage Type',24],['freq','Frequency',12]];
 const CT = [['sid','Server ID',10],['sname','Server Name',20],['name','Container',24],['image','Image / Service',30],['ports','Ports',26],['clients','Clients',70]];
-const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12],['vat','VAT/PAN Number',16],['price','Price',12],['currency','Currency',10],['cycle','Billing Cycle',13],['cid','Client ID',14]];
+const CB = [['sid','Server ID',10],['sname','Server Name',20],['client','Client',22],['added','Added On',12],['removed','Removed On',12],['billing','Billing',10],['billedFrom','Billed From',12],['billedTo','Billed To',12],['vat','VAT/PAN Number',16],['price','Price',12],['currency','Currency',10],['cycle','Billing Cycle',13],['cid','Client ID',14],['ctype','Client Type',16]];
 const NUM = ['cpu','ram','disk','capCpu','capRam','capDisk','clientCount','cost'], LST = ['clients'];
 const SHEETS = { // key: [sheet or table name, columns]
   servers: ['Servers', F], upgrades: ['Upgrades', U], clientApps: ['Client Apps', CA], history: ['Capacity History', HS],
@@ -38,7 +38,7 @@ function assemble(t) {
     o.clientApps = of('clientApps', o.id);
     o.history = of('history', o.id).map(h => ({ ...h, date: String(h.date), ...Object.fromEntries(HNUM.map(k => [k, +h[k] || 0])) }));
     o.backupPaths = of('backupPaths', o.id);
-    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo), vat: String(c.vat ?? '').trim(), price: amount(c.price), currency: String(c.currency ?? '').trim(), cycle: String(c.cycle ?? '').trim(), cid: String(c.cid ?? '').trim() }));
+    o.clientLog = of('clientLog', o.id).map(c => ({ client: String(c.client), added: String(c.added), removed: String(c.removed), billing: billing(c.billing), billedFrom: String(c.billedFrom), billedTo: String(c.billedTo), vat: String(c.vat ?? '').trim(), price: amount(c.price), currency: String(c.currency ?? '').trim(), cycle: String(c.cycle ?? '').trim(), cid: String(c.cid ?? '').trim(), ctype: String(c.ctype ?? '').trim() }));
     o.containers = of('containers', o.id).map(c => ({ name: String(c.name), image: String(c.image), ports: String(c.ports), clients: split(c.clients) }));
     return o;
   });
@@ -78,7 +78,7 @@ function merge(now, next, was) {
 // ---------- the finance role: may change costs, client amounts, billing and VAT/PAN numbers, and nothing else ----------
 const FIN = ['costType', 'cost', 'currency', 'costCycle'], FINLOG = ['billing', 'billedFrom', 'billedTo', 'vat', 'price', 'currency', 'cycle'], FIXED = ['client', 'added', 'removed'];
 // every client has a record, also where older data has none (the page has the same rule: logOf)
-const fullLog = s => { const have = new Set(s.clientLog.map(e => e.client)); return [...s.clientLog.map(e => ({ ...e })), ...s.clients.filter(c => !have.has(c)).map(client => ({ client, added: '', removed: '', billing: 'No', billedFrom: '', billedTo: '', vat: '', price: 0, currency: '', cycle: '', cid: '' }))]; };
+const fullLog = s => { const have = new Set(s.clientLog.map(e => e.client)); return [...s.clientLog.map(e => ({ ...e })), ...s.clients.filter(c => !have.has(c)).map(client => ({ client, added: '', removed: '', billing: 'No', billedFrom: '', billedTo: '', vat: '', price: 0, currency: '', cycle: '', cid: '', ctype: '' }))]; };
 function financeEdit(now, next, was) {
   const deny = () => { throw new StoreError('The finance role can only change costs, client amounts, billing and VAT/PAN numbers.', 403); };
   for (const [what, v] of [['Server cost', next.cost], ...(next.clientLog || []).map(e => [e.client, e.price])]) if (!(Number(v || 0) >= 0 && Number(v || 0) < 1e12)) throw new StoreError(`${what}: the price must be a number, 0 or more.`);
@@ -91,7 +91,7 @@ function financeEdit(now, next, was) {
   const set = (to, from, old, k) => { if (same(from[k], old[k])) return; if (!same(to[k], old[k]) && !same(to[k], from[k])) throw new StoreError(CONFLICT, 409); to[k] = from[k]; };
   for (const k of FIN) { out[k] = c[k]; set(out, n, w, k); }
   const a = fullLog(w), b = fullLog(n), log = fullLog(c), key = e => JSON.stringify(FIXED.map(k => e[k])), nth = (L, i) => L.slice(0, i).filter(e => key(e) === key(L[i])).length;
-  if (a.length !== b.length || a.some((e, i) => key(e) !== key(b[i]) || !same(e.cid, b[i].cid))) deny();
+  if (a.length !== b.length || a.some((e, i) => key(e) !== key(b[i]) || !same(e.cid, b[i].cid) || !same(e.ctype, b[i].ctype))) deny();
   let edited = false;
   b.forEach((e, i) => {
     if (FINLOG.every(k => same(e[k], a[i][k]))) return;
@@ -110,7 +110,7 @@ function detailEdit(now, next, was) {
   const deny = () => { throw new StoreError('Your role cannot change costs, client amounts or billing.', 403); };
   const at = x => canon({ ...x, id: now.id }), c = at(now), n = at(next), w = at(was || now);
   if (FIN.some(k => !same(n[k], w[k]))) deny();
-  const a = fullLog(w), b = fullLog(n), stored = fullLog(c), key = e => JSON.stringify([...FIXED, 'cid'].map(k => e[k])), pair = new Map(), free = new Set(a.keys());
+  const a = fullLog(w), b = fullLog(n), stored = fullLog(c), key = e => JSON.stringify([...FIXED, 'cid', 'ctype'].map(k => e[k])), pair = new Map(), free = new Set(a.keys());
   // find each record's earlier version: unchanged first, then the same client and start date, then the same client
   for (const eq of [(x, y) => key(x) === key(y), (x, y) => x.client === y.client && x.added === y.added, (x, y) => x.client === y.client])
     b.forEach((e, i) => { if (pair.has(i)) return; const j = [...free].find(j => eq(a[j], e)); if (j !== undefined) { pair.set(i, j); free.delete(j); } });
@@ -118,7 +118,7 @@ function detailEdit(now, next, was) {
   let log = now.clientLog;
   if (a.length !== b.length || b.some((e, i) => key(e) !== key(a[i]))) {
     if (a.length !== stored.length || a.some((e, i) => key(e) !== key(stored[i]))) throw new StoreError(CONFLICT, 409);
-    log = b.map((e, i) => ({ ...(pair.has(i) ? stored[pair.get(i)] : NOMONEY), client: e.client, added: e.added, removed: e.removed, cid: e.cid }));
+    log = b.map((e, i) => ({ ...(pair.has(i) ? stored[pair.get(i)] : NOMONEY), client: e.client, added: e.added, removed: e.removed, cid: e.cid, ctype: e.ctype }));
   }
   const money = Object.fromEntries(FIN.map(k => [k, now[k]]));
   return merge(now, { ...next, ...money, clientLog: log }, { ...(was || now), ...money, clientLog: now.clientLog });
