@@ -1,6 +1,6 @@
 # Handover
 
-Where the project stands and how to pick it up again. Last updated 2026-12-30, version `v20-apps-by-client`.
+Where the project stands and how to pick it up again. Last updated 2026-12-30, version `v21-no-os-end-date`.
 How the code works is in `CLAUDE.md`; how to use and set up the app is in `README.md`.
 
 ## Start here
@@ -51,6 +51,7 @@ Sign in as `admin`. If the password is lost, see "Lost the only admin password?"
 | `v18-client-name-column` | Client name in its own column of the edit form, where it can be changed (on every server) |
 | `v19-company-name` | Client's company name next to the VAT/PAN number (form and Billing page) |
 | `v20-apps-by-client` | Client applications grouped under their client in the edit form and the server details |
+| `v21-no-os-end-date` | OS end-of-life date removed from the page, warnings, Analytics and CSV (the owner asked) |
 
 To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `git checkout main`, then the same.
 `data/` (server list, accounts, activity log, SQL Server settings) is not on GitHub and needs its own backup.
@@ -60,6 +61,7 @@ To go back: `git checkout <tag>`, `npm install`, restart the app. To return: `gi
 - **SQL Server:** the tables already exist and belong to the company. The app never creates, alters or rebuilds them, starts read-only, writes only what changed for one server, and never falls back to Excel when the database is down.
 - **Profit:** a server with a missing cost or exchange rate is Incomplete, never shown as profit. Only clients set to Billed count.
 - **Roles:** the app itself checks every permission; hiding buttons is not enough. A role without "see costs" is never sent an amount. Admin cannot be limited, so nobody can lock everyone out. Editors may change costs but not the prices per spec (the owner asked for admins and finance); an admin can change that under Roles and permissions.
+- **OS end-of-life date:** not shown anywhere, because the owner does not need it. The column stays in the Excel file and the SQL Server table so that older dates are not deleted and other columns keep their place.
 - **Long lists:** nothing in a form or on the overview may make people scroll past a long list. Show one short page with search.
 - **Saving:** a change stays "unsaved" in the page until the server confirms it. If the app cannot be reached it retries every 5 seconds, and after a forced sign-in it is saved again. Do not let `pull()` overwrite unsaved changes.
 - **Error messages:** say what really went wrong and how to fix it. Do not guess a cause; a wrong hint about Excel being open cost time.

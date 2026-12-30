@@ -118,11 +118,11 @@ In the add/edit form, the section **Backup paths per client** records where each
 ## Analytics (built for 300+ servers)
 The Analytics tab has five sub-tabs and one filter bar that applies to everything on the page:
 - **Filters:** Provider, Environment, Type, Status, Operating system, Owner, Location (each a multi-select), client name, created date range and "Include decommissioned". Active filters show as chips you can remove, with **Clear all**.
-- **Summary cards** follow the filters: servers, cores, RAM, storage, clients, cores vs capacity, over 90% added, OS end of life (90 days), no backup path, removal due (90 days). Click a warning card to list those servers.
+- **Summary cards** follow the filters: servers, cores, RAM, storage, clients, cores vs capacity, over 90% added, no backup path, removal due (90 days). Click a warning card to list those servers.
 - **Overview:** four charts with "Group by" (provider, environment, type, status, OS, owner, location, hosting model) and "Show" (servers, cores, RAM, storage, clients). Click a bar or slice to filter.
 - **Capacity:** actual capacity vs added, grouped; a fullness histogram (0-25% ... over capacity, or no capacity entered); a ranked list (highest % added, most spare, most clients...) with search and "Show all".
 - **Clients and backups:** clients by group, hosting models, backup coverage, backup storage types, and a table of servers with no backup path or clients missing one.
-- **Lifecycle and risk:** OS end of life buckets, data-quality checks (no IP, no owner, no OS date, provider not set, no capacity, no backup path), tables of OS end of life and removal dates.
+- **Lifecycle and risk:** data-quality checks (no IP, no owner, provider not set, no capacity, no backup path) and a table of removal dates.
 - **Trends:** fleet growth, specs added over time vs actual capacity, and one server over time.
 - **Open in Inventory** shows exactly the filtered servers (with a banner and a "Show all servers" button). **Export** saves the filtered servers (Excel in the plain HTML version, CSV in the login version). **Print report** prints the current view. Each chart has a **PNG** button.
 - **Inventory** and **Billing** show 25 rows per page with Previous and Next (or 50, 100, 200 or All). **Clients per server** in the Fleet overview shows 15 servers at a time in columns, with a search that also finds a server by one of its clients; click a server to see its clients, 10 at a time. CSV exports always contain every row. Inventory also has Provider and Owner filters.
